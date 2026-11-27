@@ -1,0 +1,63 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Virtual environments
+venv/
+.venv/
+env/
+buildenv/
+
+# PyInstaller output (keep YouTubeDownloader.spec)
+build/
+dist/
+
+# Runtime / media
+downloads/
+*.mp4
+*.mp3
+*.webm
+*.m4a
+*.part
+*.ytdl
+
+# Large bundled binaries: download these yourself into ./bin before building the exe
+bin/ffmpeg.exe
+bin/node.exe
+bin/deno.exe
+/ffmpeg.exe
+/node.exe
+
+# Config / secrets
+.env
+.env.*
+!.env.example
+!.env.next.example
+.streamlit/secrets.toml
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Next.js
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+
+# Android build output and local SDK paths
+/android/.gradle/
+/android/local.properties
+/android/build/
+/android/app/build/
+/android/app/release/
+/android/.idea/
+
+# Logs / temp
+*.log
+*.tmp*

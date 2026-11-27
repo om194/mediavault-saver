@@ -1,0 +1,120 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { AlertCircle, ArrowDown, ArrowRight, Check, Clipboard, Link2, ListVideo, LoaderCircle, Sparkles } from "lucide-react";
+
+type Props = {
+  initialUrl: string;
+  mode: boolean;
+  loading: boolean;
+  onModeChange: (enabled: boolean) => void;
+  onFetch: (urls: string[]) => void;
+};
+
+export default function LinkInputCard({ initialUrl, mode, loading, onModeChange, onFetch }: Props) {
+  const [value, setValue] = useState("");
+  const [pasteMessage, setPasteMessage] = useState("");
+  const [pasteError, setPasteError] = useState(false);
+
+  const detectedPlatform = (() => {
+    try {
+      const host = new URL(value.split(/\s+/)[0]).hostname.toLowerCase().replace(/^www\./, "");
+      if (host === "youtube.com" || host === "youtu.be" || host.endsWith(".youtube.com")) return "YouTube";
+      if (host === "instagram.com" || host.endsWith(".instagram.com")) return "Instagram";
+      if (host === "tiktok.com" || host.endsWith(".tiktok.com")) return "TikTok";
+      if (host === "x.com" || host === "twitter.com" || host.endsWith(".x.com")) return "X";
+      if (host === "facebook.com" || host.endsWith(".facebook.com") || host === "fb.watch") return "Facebook";
+      if (host === "pinterest.com" || host === "pin.it" || host.endsWith(".pinterest.com")) return "Pinterest";
+      return "Direct link";
+    } catch {
+      return "";
+    }
+  })();
+
+  useEffect(() => {
+    if (initialUrl) setValue(initialUrl);
+  }, [initialUrl]);
+
+  async function pasteLink() {
+    try {
+      const text = await navigator.clipboard.readText();
+      if (!text.trim()) {
+        setPasteMessage("Your clipboard is empty.");
+        setPasteError(true);
+        window.setTimeout(() => setPasteMessage(""), 2600);
+        return;
+      }
+      setValue((previous) => mode ? [previous, text.trim()].filter(Boolean).join("\n") : text.trim());
+      setPasteMessage("Link pasted");
+      setPasteError(false);
+    } catch {
+      setPasteMessage("Clipboard access blocked — paste with Ctrl/⌘ + V.");
+      setPasteError(true);
+    }
+    window.setTimeout(() => setPasteMessage(""), 2600);
+  }
+
+  function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const urls = value.split(/\s+/).map((url) => url.trim()).filter(Boolean);
+    onFetch(urls);
+  }
+
+  return (
+    <section className="input-card">
+      <div className="section-eyebrow"><span className="eyebrow-dot" /> YOUR LINK, YOUR LIBRARY</div>
+      <div className="input-heading-row">
+        <div>
+          <h1>Save what moves you.</h1>
+          <p>One link is all it takes to keep a moment.</p>
+        </div>
+        <div className="sparkle-orb"><Sparkles size={20} /></div>
+      </div>
+
+      <div className="mode-row">
+        <div className="mode-switch" role="group" aria-label="Link input mode">
+          <button type="button" className={!mode ? "selected" : ""} onClick={() => onModeChange(false)}><Link2 size={14} /> Single link</button>
+          <button type="button" className={mode ? "selected" : ""} onClick={() => onModeChange(true)}><ListVideo size={14} /> Batch mode</button>
+        </div>
+        {mode && <span className="batch-helper">One link per line</span>}
+      </div>
+
+      <form onSubmit={submit}>
+        <label className={`link-field ${mode ? "multi-field" : ""}`}>
+          <span className="link-field-icon"><Link2 size={18} /></span>
+          {mode ? (
+            <textarea
+              value={value}
+              onChange={(event) => setValue(event.target.value)}
+              placeholder={"Paste links here, one per line\nhttps://…"}
+              aria-label="Media links"
+              rows={3}
+              maxLength={8192}
+            />
+          ) : (
+            <input
+              value={value}
+              onChange={(event) => setValue(event.target.value)}
+              placeholder="Paste a video or post link..."
+              aria-label="Media link"
+              inputMode="url"
+              autoComplete="url"
+              maxLength={2048}
+            />
+          )}
+          <button className="paste-button" type="button" onClick={pasteLink}><Clipboard size={14} /> Paste</button>
+        </label>
+        {detectedPlatform && <span className="detected-platform"><span />{detectedPlatform} link detected</span>}
+        {pasteMessage && <p className={`paste-feedback ${pasteError ? "error" : ""}`}>{pasteError ? <AlertCircle size={13} /> : <Check size={13} />}{pasteMessage}</p>}
+        <button className="fetch-button" type="submit" disabled={loading || !value.trim()}>
+          {loading ? <><LoaderCircle className="spin" size={17} /> Finding your media…</> : <>Fetch media <ArrowRight size={17} /></>}
+        </button>
+      </form>
+
+      <div className="input-footer">
+        <span><span className="privacy-dot" /> Links stay yours. Always.</span>
+        <span><ArrowDown size={13} /> Paste from anywhere</span>
+      </div>
+    </section>
+  );
+}
