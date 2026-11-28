@@ -32,6 +32,7 @@ export default function Home() {
   const [mediaItems, setMediaItems] = useState<MediaInfo[]>([]);
   const [loading, setLoading] = useState(false);
   const [format, setFormat] = useState<MediaMode>("video");
+  const [videoOnly, setVideoOnly] = useState(false);
   const [quality, setQuality] = useState("1080p");
   const [trimEnabled, setTrimEnabled] = useState(false);
   const [trimStart, setTrimStart] = useState("00:00");
@@ -118,6 +119,7 @@ export default function Home() {
       return;
     }
     setLoading(true);
+    setVideoOnly(false);
     setDownloadUrl(urls.join("\n"));
     setFetchError("");
     setDownloadStage("idle");
@@ -174,9 +176,11 @@ export default function Home() {
     try {
       for (let index = 0; index < selectedMedia.length; index += 1) {
         const item = selectedMedia[index];
-        const itemFormats = item.formats[format];
+        const itemFormats = videoOnly ? item.formats.video_only ?? [] : item.formats[format];
+        const selectedFormats = videoOnly ? media.formats.video_only ?? [] : media.formats[format];
+        const selectedLabel = selectedFormats.find((entry) => entry.format_id === quality)?.label;
         const chosen = itemFormats.find((entry) => entry.format_id === quality)
-          ?? itemFormats.find((entry) => entry.label === media.formats[format].find((entry) => entry.format_id === quality)?.label)
+          ?? itemFormats.find((entry) => entry.label === selectedLabel)
           ?? itemFormats[0];
         if (!chosen) throw new Error(`No ${format} format is available for “${item.title}”.`);
 
@@ -184,6 +188,7 @@ export default function Home() {
           url: item.url,
           format_id: chosen.format_id,
           audio_only: format === "audio",
+          video_only: videoOnly,
           ...(trimEnabled ? { start_time: trimStart, end_time: trimEnd } : {}),
         }, controller.signal, (percent, loaded, total) => {
           if (percent === 100) setDownloadStage("processing");
@@ -357,6 +362,8 @@ export default function Home() {
           loading={loading}
           fetchError={fetchError}
           mode={format}
+          videoOnly={videoOnly}
+          onVideoOnlyChange={setVideoOnly}
           quality={quality}
           downloading={downloading}
           progress={progress}

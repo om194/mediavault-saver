@@ -72,6 +72,7 @@ class DownloadRequest(BaseModel):
     url: str = Field(min_length=8, max_length=2048)
     format_id: str = Field(min_length=1, max_length=128)
     audio_only: bool = False
+    video_only: bool = False
     start_time: str | None = Field(default=None, max_length=16)
     end_time: str | None = Field(default=None, max_length=16)
 
@@ -132,29 +133,37 @@ def _estimated_size(format_info: dict[str, Any]) -> int | None:
 
 def _media_formats(info: dict[str, Any]) -> dict[str, list[dict[str, Any]]]:
     video_formats: list[dict[str, Any]] = []
+    video_only_formats: list[dict[str, Any]] = []
     seen_heights: set[int] = set()
+    seen_video_only_heights: set[int] = set()
     for item in info.get("formats") or []:
         if not isinstance(item, dict):
             continue
         if item.get("ext") != "mp4" or item.get("vcodec") in {None, "none"}:
             continue
         height = item.get("height")
-        if isinstance(height, int) and height in seen_heights:
-            continue
-        if isinstance(height, int):
-            seen_heights.add(height)
         quality = f"{height}p" if isinstance(height, int) else str(item.get("format_note") or "MP4")
-        video_formats.append(
-            {
-                "format_id": str(item.get("format_id", "")),
-                "ext": "mp4",
-                "label": quality,
-                "format_note": str(item.get("format_note") or ""),
-                "filesize": _estimated_size(item),
-                "height": height,
-            }
-        )
+        media_format = {
+            "format_id": str(item.get("format_id", "")),
+            "ext": "mp4",
+            "label": quality,
+            "format_note": str(item.get("format_note") or ""),
+            "filesize": _estimated_size(item),
+            "height": height,
+        }
+        if not isinstance(height, int) or height not in seen_heights:
+            video_formats.append(media_format)
+            if isinstance(height, int):
+                seen_heights.add(height)
+        if (
+            item.get("acodec") in {None, "none"}
+            and (not isinstance(height, int) or height not in seen_video_only_heights)
+        ):
+            video_only_formats.append(media_format)
+            if isinstance(height, int):
+                seen_video_only_heights.add(height)
     video_formats.sort(key=lambda item: item.get("height") or 0, reverse=True)
+    video_only_formats.sort(key=lambda item: item.get("height") or 0, reverse=True)
 
     duration = info.get("duration")
     duration_seconds = int(duration) if isinstance(duration, (int, float)) and duration > 0 else 0
@@ -176,7 +185,11 @@ def _media_formats(info: dict[str, Any]) -> dict[str, list[dict[str, Any]]]:
             "height": None,
         },
     ]
-    return {"video": video_formats[:8], "audio": audio_formats}
+    return {
+        "video": video_formats[:8],
+        "video_only": video_only_formats[:8],
+        "audio": audio_formats,
+    }
 
 
 def _subtitle_tracks(info: dict[str, Any]) -> list[dict[str, str]]:
@@ -374,6 +387,8 @@ def _download_to_directory(request: DownloadRequest, url: str, output_dir: str) 
         if isinstance(item, dict) and item.get("format_id") is not None
     }
     audio_format = request.format_id in {"bestaudio_320", "bestaudio_128"}
+    if request.audio_only and request.video_only:
+        raise HTTPException(status_code=400, detail="Choose either audio-only or video-only output.")
     if request.audio_only != audio_format:
         raise HTTPException(status_code=400, detail="The selected format does not match the requested media type.")
     if audio_format:
@@ -383,7 +398,11 @@ def _download_to_directory(request: DownloadRequest, url: str, output_dir: str) 
         if request.format_id not in available:
             raise HTTPException(status_code=400, detail="That format is not available for this media.")
         chosen_format = available[request.format_id]
-        if chosen_format.get("acodec") in {None, "none"}:
+        if request.video_only and chosen_format.get("acodec") not in {None, "none"}:
+            raise HTTPException(status_code=400, detail="That format includes audio and cannot be used for video-only output.")
+        if request.video_only and chosen_format.get("vcodec") in {None, "none"}:
+            raise HTTPException(status_code=400, detail="That format does not contain a video stream.")
+        if not request.video_only and chosen_format.get("acodec") in {None, "none"}:
             selected_format = f"{request.format_id}+bestaudio[ext=m4a]/{request.format_id}+bestaudio"
         else:
             selected_format = request.format_id
@@ -424,7 +443,7 @@ def _download_to_directory(request: DownloadRequest, url: str, output_dir: str) 
                 "preferredquality": preferred_quality,
             }
         ]
-    else:
+    elif not request.video_only:
         options["merge_output_format"] = "mp4"
 
     try:

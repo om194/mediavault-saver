@@ -88,7 +88,15 @@ def test_fetch_returns_playlist_metadata_and_available_formats(monkeypatch: pyte
                 "acodec": "none",
                 "height": 1080,
                 "filesize": 2_000_000,
-            }
+            },
+            {
+                "format_id": "136",
+                "ext": "mp4",
+                "vcodec": "avc1",
+                "acodec": "mp4a.40.2",
+                "height": 720,
+                "filesize": 1_000_000,
+            },
         ],
         "subtitles": {"en": [{"ext": "srt", "url": "https://captions.example/subtitles.srt"}]},
     }
@@ -102,6 +110,7 @@ def test_fetch_returns_playlist_metadata_and_available_formats(monkeypatch: pyte
     assert result["items"][0]["title"] == "Sample video"
     assert result["items"][0]["platform"] == "YouTube"
     assert result["items"][0]["formats"]["video"][0]["format_id"] == "137"
+    assert result["items"][0]["formats"]["video_only"][0]["format_id"] == "137"
     assert result["items"][0]["formats"]["audio"][0]["format_id"] == "bestaudio_320"
     assert result["items"][0]["subtitles"][0]["ext"] == "srt"
 
@@ -163,6 +172,70 @@ def test_download_selects_real_format_and_applies_trim_range(monkeypatch: pytest
     assert captured["merge_output_format"] == "mp4"
     assert callable(captured["download_ranges"])
     assert captured["force_keyframes_at_cuts"] is True
+
+
+def test_download_video_only_uses_video_stream_without_audio_merge(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    captured: dict[str, object] = {}
+
+    class FakeYoutubeDL:
+        def __init__(self, options: dict[str, object]) -> None:
+            captured.update(options)
+
+        def __enter__(self) -> FakeYoutubeDL:
+            return self
+
+        def __exit__(self, *_args: object) -> None:
+            return None
+
+        def download(self, _urls: list[str]) -> None:
+            output_template = str(captured["outtmpl"])
+            Path(output_template.replace("%(ext)s", "mp4")).write_bytes(b"video-only")
+
+    monkeypatch.setattr(
+        main,
+        "_extract_info",
+        lambda _url: {
+            "title": "Sample video",
+            "formats": [{"format_id": "137", "ext": "mp4", "vcodec": "avc1", "acodec": "none"}],
+        },
+    )
+    monkeypatch.setattr(main.yt_dlp, "YoutubeDL", FakeYoutubeDL)
+    request = main.DownloadRequest(
+        url="https://www.youtube.com/watch?v=abcdefghijk",
+        format_id="137",
+        video_only=True,
+    )
+
+    path, _ = main._download_to_directory(request, request.url, str(tmp_path))
+
+    assert path.read_bytes() == b"video-only"
+    assert captured["format"] == "137"
+    assert "merge_output_format" not in captured
+
+
+def test_download_rejects_audio_format_for_video_only_request(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    monkeypatch.setattr(
+        main,
+        "_extract_info",
+        lambda _url: {
+            "title": "Sample video",
+            "formats": [{"format_id": "136", "ext": "mp4", "vcodec": "avc1", "acodec": "mp4a.40.2"}],
+        },
+    )
+    request = main.DownloadRequest(
+        url="https://www.youtube.com/watch?v=abcdefghijk",
+        format_id="136",
+        video_only=True,
+    )
+    with pytest.raises(HTTPException) as error:
+        main._download_to_directory(request, request.url, str(tmp_path))
+    assert error.value.status_code == 400
 
 
 def test_download_streams_file_with_attachment_header(monkeypatch: pytest.MonkeyPatch) -> None:

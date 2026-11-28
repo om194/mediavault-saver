@@ -27,7 +27,7 @@ export type MediaInfo = {
   duration_seconds: number | null;
   thumbnail: string;
   views: string;
-  formats: { video: MediaFormat[]; audio: MediaFormat[] };
+  formats: { video: MediaFormat[]; video_only?: MediaFormat[]; audio: MediaFormat[] };
   subtitles: SubtitleTrack[];
 };
 

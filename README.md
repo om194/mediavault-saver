@@ -7,8 +7,9 @@ The two apps have different APIs and are maintained independently.
 ## SnapSave web app and FastAPI backend
 
 The mobile-first Next.js app is in the project root and the separate FastAPI/yt-dlp service is in `backend/`.
-The backend fetches metadata and playlist entries, provides MP4/MP3 format options, and streams processed files
-with optional clip trimming. It intentionally accepts links only from supported public platforms (YouTube,
+The backend fetches metadata and playlist entries, provides source-based MP4 video, video-only, and MP3 options,
+and streams processed files with optional clip trimming. Video-only formats are listed separately and are
+available only when provided by the source. It intentionally accepts links only from supported public platforms (YouTube,
 Instagram, TikTok, X/Twitter, Facebook, Pinterest); arbitrary direct URLs are rejected so the API is not an
 open server-side URL fetcher. Download only media you have the right to save.
 

@@ -39,6 +39,8 @@ type Props = {
   loading: boolean;
   fetchError: string;
   mode: MediaMode;
+  videoOnly: boolean;
+  onVideoOnlyChange: (videoOnly: boolean) => void;
   quality: string;
   downloading: boolean;
   progress: number | null;
@@ -79,6 +81,8 @@ export default function DownloadPage({
   loading,
   fetchError,
   mode,
+  videoOnly,
+  onVideoOnlyChange,
   quality,
   downloading,
   progress,
@@ -101,10 +105,12 @@ export default function DownloadPage({
   onHint,
 }: Props) {
   const [option, setOption] = useState<DownloadOption>(mode === "audio" ? "audio-only" : "video-audio");
-  const qualities = media?.formats[mode] ?? [];
+  const qualities = videoOnly
+    ? media?.formats.video_only ?? []
+    : media?.formats[mode] ?? [];
   const selectedFormat = qualities.find((format) => format.format_id === quality);
   const availableVideoOnly = useMemo(
-    () => media?.formats.video.filter((format) => /video[\s-]*only|no audio/i.test(format.format_note)) ?? [],
+    () => media?.formats.video_only ?? [],
     [media],
   );
   const hasVideo = Boolean(media?.formats.video.length);
@@ -116,6 +122,7 @@ export default function DownloadPage({
 
   function chooseOption(next: DownloadOption) {
     setOption(next);
+    onVideoOnlyChange(next === "video-only");
     if (next === "audio-only") onModeChange("audio");
     else onModeChange("video");
     if (next === "video-only") {
@@ -229,7 +236,7 @@ export default function DownloadPage({
                   <span><strong>Video + Audio</strong><small>Best available quality</small></span>
                   {option === "video-audio" && <Check className="option-check" size={19} />}
                 </button>
-                <button type="button" className={`download-option ${option === "video-only" ? "selected" : ""}`} onClick={() => chooseOption("video-only")} disabled={!availableVideoOnly.length} aria-pressed={option === "video-only"} title={!availableVideoOnly.length ? "The current API does not expose a separate video-only format." : undefined}>
+                <button type="button" className={`download-option ${option === "video-only" ? "selected" : ""}`} onClick={() => chooseOption("video-only")} disabled={!availableVideoOnly.length} aria-pressed={option === "video-only"} title={!availableVideoOnly.length ? "The source does not provide a compatible video-only format." : undefined}>
                   <MonitorPlay size={28} />
                   <span><strong>Video Only</strong><small>{availableVideoOnly.length ? "No audio" : "Not available from source"}</small></span>
                   {option === "video-only" && <Check className="option-check" size={19} />}

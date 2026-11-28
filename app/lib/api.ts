@@ -66,7 +66,7 @@ function toBase64(bytes: Uint8Array): string {
 }
 
 export async function downloadMedia(
-  body: { url: string; format_id: string; audio_only: boolean; start_time?: string; end_time?: string },
+  body: { url: string; format_id: string; audio_only: boolean; video_only?: boolean; start_time?: string; end_time?: string },
   signal: AbortSignal,
   onProgress: DownloadProgress,
 ): Promise<{ filename: string; bytes: number; localUri?: string }> {
