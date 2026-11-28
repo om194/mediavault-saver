@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AlertCircle, ArrowDown, ArrowRight, Check, Clipboard, Link2, ListVideo, LoaderCircle, Sparkles } from "lucide-react";
+import { AlertCircle, ArrowDown, ArrowRight, Check, Clipboard, Link2, ListVideo, LoaderCircle } from "lucide-react";
 
 type Props = {
   initialUrl: string;
@@ -62,13 +62,9 @@ export default function LinkInputCard({ initialUrl, mode, loading, onModeChange,
 
   return (
     <section className="input-card">
-      <div className="section-eyebrow"><span className="eyebrow-dot" /> YOUR LINK, YOUR LIBRARY</div>
-      <div className="input-heading-row">
-        <div>
-          <h1>Save what moves you.</h1>
-          <p>One link is all it takes to keep a moment.</p>
-        </div>
-        <div className="sparkle-orb"><Sparkles size={20} /></div>
+      <div className="paste-card-heading">
+        <div className="paste-card-title"><span><Link2 size={18} /></span><strong>Paste Link</strong></div>
+        <div className="paste-card-supported"><span className="privacy-dot" /> YouTube, Instagram, TikTok &amp; more</div>
       </div>
 
       <div className="mode-row">

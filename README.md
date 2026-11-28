@@ -1,11 +1,8 @@
-# YouTube Downloader
+# SnapSave and YouTube Downloader
 
-A local web app (and Windows desktop EXE) that fetches a YouTube video's details and downloads it as
-**video + audio**, **video only** or **audio only**, with a live progress bar, cancel button and history.
-Built with Python, Flask and [yt-dlp](https://github.com/yt-dlp/yt-dlp). The interface is plain HTML/CSS/JS, so there is no build step.
-
-> **Upgrade note:** this replaces the earlier Streamlit version. The old files are kept in
-> [`legacy_streamlit/`](legacy_streamlit/) and nothing was deleted.
+The primary app is SnapSave: a mobile-first Next.js web app backed by the FastAPI service described below.
+This repository also contains a separate legacy local Flask app and Windows desktop EXE under `ytdl_app/`.
+The two apps have different APIs and are maintained independently.
 
 ## SnapSave web app and FastAPI backend
 
@@ -65,7 +62,7 @@ service. After deployment, verify `https://YOUR-SERVICE.onrender.com/health` rep
 
 ## Capacitor Android APK
 
-Capacitor is configured in `capacitor.config.ts` with app id `com.mediavault.saver`, app name `MediaVault`,
+Capacitor is configured in `capacitor.config.ts` with app id `com.mediavault.saver`, app name `SnapSave`,
 and `webDir: "out"`. Install Android Studio and the Android SDK first. For an emulator, set the API URL to
 `http://10.0.2.2:8000` (the debug manifest permits local HTTP); for a device or production build, use a
 reachable HTTPS backend URL. The URL is baked
@@ -112,7 +109,7 @@ Add your own images to a `screenshots/` folder and link them here:
 ![Home](screenshots/home.png)   ![Downloading](screenshots/progress.png)
 ```
 
-## Features
+## Legacy Flask app features
 
 - Paste, or drag and drop, a `watch`, `youtu.be` or Shorts link. Links are validated and normalised.
 - Video card: thumbnail, title, channel, duration, views, likes, upload date, description preview. Missing fields show "Not available" and never crash the page.
@@ -126,7 +123,7 @@ Add your own images to a `screenshots/` folder and link them here:
 - Dark/light theme, responsive layout, keyboard-accessible.
 - Windows EXE that opens your browser and quits shortly after you close the tab. Refreshing the page does not quit it.
 
-## How it works (architecture)
+## Legacy Flask app architecture
 
 ```
 Browser (static/index.html, app.css, app.js)

@@ -5,17 +5,26 @@ import { AnimatePresence, motion } from "framer-motion";
 import { AlertCircle, Check, CircleHelp, Download, FileAudio2, FileVideo2, X } from "lucide-react";
 import { apiFetch, downloadMedia, responseError } from "@/app/lib/api";
 import BottomNav from "@/app/components/BottomNav";
+import DownloadPage from "@/app/components/DownloadPage";
+import DownloadsPage from "@/app/components/DownloadsPage";
 import HistoryDrawer from "@/app/components/HistoryDrawer";
 import LinkInputCard from "@/app/components/LinkInputCard";
+import HomeShowcase, { HomeHero } from "@/app/components/HomeShowcase";
 import MediaPreviewCard from "@/app/components/MediaPreviewCard";
 import MiniPlayerModal from "@/app/components/MiniPlayerModal";
 import Navbar from "@/app/components/Navbar";
+import ProfilePage from "@/app/components/ProfilePage";
+import PremiumPage from "@/app/components/PremiumPage";
+import SettingsPage from "@/app/components/SettingsPage";
 import type { HistoryItem, MediaInfo, MediaMode } from "@/app/types";
 
 const HISTORY_KEY = "snapsave-history-v1";
+const FAVORITES_KEY = "snapsave-favorites-v1";
+type DownloadStage = "idle" | "preparing" | "downloading" | "processing" | "completed" | "error";
 
 export default function Home() {
   const [sharedUrl, setSharedUrl] = useState("");
+  const [downloadUrl, setDownloadUrl] = useState("");
   const [batchMode, setBatchMode] = useState(false);
   const [batchCount, setBatchCount] = useState(1);
   const [selectedItems, setSelectedItems] = useState<number[]>([0]);
@@ -28,6 +37,7 @@ export default function Home() {
   const [trimStart, setTrimStart] = useState("00:00");
   const [trimEnd, setTrimEnd] = useState("00:45");
   const [history, setHistory] = useState<HistoryItem[]>([]);
+  const [favorites, setFavorites] = useState<string[]>([]);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [playerItem, setPlayerItem] = useState<HistoryItem | null>(null);
   const [progress, setProgress] = useState<number | null>(0);
@@ -36,8 +46,11 @@ export default function Home() {
   const [downloading, setDownloading] = useState(false);
   const [toastMessage, setToastMessage] = useState("");
   const [toastType, setToastType] = useState<"success" | "error">("success");
-  const [activeTab, setActiveTab] = useState("home");
+  const [activeTab, setActiveTab] = useState("download");
+  const [libraryTab, setLibraryTab] = useState<"history" | "favorites">("history");
   const [fetchError, setFetchError] = useState("");
+  const [downloadStage, setDownloadStage] = useState<DownloadStage>("idle");
+  const [downloadError, setDownloadError] = useState("");
   const downloadController = useRef<AbortController | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -48,12 +61,26 @@ export default function Home() {
     } catch {
       localStorage.removeItem(HISTORY_KEY);
     }
+    try {
+      const savedFavorites = localStorage.getItem(FAVORITES_KEY);
+      if (savedFavorites) {
+        const favoriteIds = JSON.parse(savedFavorites) as string[];
+        const savedHistory = localStorage.getItem(HISTORY_KEY);
+        const existingIds = new Set(savedHistory ? (JSON.parse(savedHistory) as HistoryItem[]).map((item) => item.id) : []);
+        const validFavorites = favoriteIds.filter((id) => existingIds.has(id));
+        setFavorites(validFavorites);
+        localStorage.setItem(FAVORITES_KEY, JSON.stringify(validFavorites));
+      }
+    } catch {
+      localStorage.removeItem(FAVORITES_KEY);
+    }
 
     const params = new URLSearchParams(window.location.search);
     const shared = params.get("url") || params.get("text") || "";
     const sharedLink = shared.match(/https?:\/\/\S+/)?.[0] || shared;
     if (sharedLink) {
       setSharedUrl(sharedLink);
+      setDownloadUrl(sharedLink);
       window.history.replaceState({}, "", window.location.pathname);
     }
   }, []);
@@ -91,7 +118,10 @@ export default function Home() {
       return;
     }
     setLoading(true);
+    setDownloadUrl(urls.join("\n"));
     setFetchError("");
+    setDownloadStage("idle");
+    setDownloadError("");
     setMedia(null);
     setMediaItems([]);
     try {
@@ -133,6 +163,8 @@ export default function Home() {
     downloadController.current = controller;
     const selectedMedia = selectedItems.map((index) => mediaItems[index]).filter((item): item is MediaInfo => Boolean(item));
     setDownloading(true);
+    setDownloadStage("preparing");
+    setDownloadError("");
     setProgress(0);
     setDownloadSpeed("");
     setDownloadEta("");
@@ -154,6 +186,8 @@ export default function Home() {
           audio_only: format === "audio",
           ...(trimEnabled ? { start_time: trimStart, end_time: trimEnd } : {}),
         }, controller.signal, (percent, loaded, total) => {
+          if (percent === 100) setDownloadStage("processing");
+          else if (loaded > 0) setDownloadStage("downloading");
           setProgress(percent === null ? null : Math.floor((index * 100 + percent) / selectedMedia.length));
           const now = Date.now();
           const elapsed = (now - lastSample) / 1000;
@@ -173,8 +207,10 @@ export default function Home() {
           thumbnail: item.thumbnail,
           format: format === "video" ? "MP4" : "MP3",
           quality: chosen.label,
+          filename: downloadedFile.filename,
           createdAt: new Date().toISOString(),
           duration: item.duration,
+          bytes: downloadedFile.bytes,
           ...(downloadedFile.localUri ? { localUri: downloadedFile.localUri } : {}),
         };
         setHistory((previous) => {
@@ -192,12 +228,18 @@ export default function Home() {
         setProgress(Math.floor((completed * 100) / selectedMedia.length));
       }
 
+      setDownloadStage("completed");
       notify(`${completed} file${completed === 1 ? "" : "s"} saved successfully.`);
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") {
+        setDownloadStage("error");
+        setDownloadError("Download cancelled.");
         notify("Download cancelled.");
       } else {
-        notify(error instanceof Error ? error.message : "Download could not start.", "error");
+        const message = error instanceof Error ? error.message : "Download could not start.";
+        setDownloadStage("error");
+        setDownloadError(message);
+        notify(message, "error");
       }
     } finally {
       downloadController.current = null;
@@ -208,7 +250,28 @@ export default function Home() {
   function navigate(tab: string) {
     setActiveTab(tab);
     if (tab === "downloads") {
-      setHistoryOpen(true);
+      setHistoryOpen(false);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    if (tab === "profile") {
+      setHistoryOpen(false);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    if (tab === "settings") {
+      setHistoryOpen(false);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    if (tab === "premium") {
+      setHistoryOpen(false);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    if (tab === "download") {
+      setHistoryOpen(false);
+      window.scrollTo({ top: 0, behavior: "smooth" });
       return;
     }
     if (tab === "batch") {
@@ -216,40 +279,167 @@ export default function Home() {
       document.getElementById("link-input")?.scrollIntoView({ behavior: "smooth", block: "center" });
       return;
     }
-    if (tab === "settings") {
-      notify("Settings are coming soon.");
-      return;
-    }
     setBatchMode(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function openLibrary(tab: "history" | "favorites") {
+    setLibraryTab(tab);
+    navigate("downloads");
   }
 
   function clearHistory() {
     setHistory([]);
     localStorage.removeItem(HISTORY_KEY);
+    setFavorites([]);
+    localStorage.removeItem(FAVORITES_KEY);
     setPlayerItem(null);
     notify("Your saved list has been cleared.");
   }
 
+  function deleteHistoryItem(item: HistoryItem) {
+    if (!window.confirm(`Remove "${item.title}" from download history? The downloaded file itself will not be deleted.`)) return;
+    const nextHistory = history.filter((entry) => entry.id !== item.id);
+    const nextFavorites = favorites.filter((id) => id !== item.id);
+    setHistory(nextHistory);
+    setFavorites(nextFavorites);
+    if (playerItem?.id === item.id) setPlayerItem(null);
+    try {
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(nextHistory));
+      localStorage.setItem(FAVORITES_KEY, JSON.stringify(nextFavorites));
+      notify("Item removed from download history.");
+    } catch {
+      notify("Item removed for this session, but the change could not be saved on this device.", "error");
+    }
+  }
+
+  function toggleFavorite(item: HistoryItem) {
+    const nextFavorites = favorites.includes(item.id)
+      ? favorites.filter((id) => id !== item.id)
+      : [...favorites, item.id];
+    setFavorites(nextFavorites);
+    try {
+      localStorage.setItem(FAVORITES_KEY, JSON.stringify(nextFavorites));
+      notify(nextFavorites.includes(item.id) ? "Added to favorites." : "Removed from favorites.");
+    } catch {
+      notify("Favorite updated for this session, but the change could not be saved on this device.", "error");
+    }
+  }
+
+  async function shareHistoryItem(item: HistoryItem) {
+    const text = `${item.title} · ${item.quality} ${item.format} · ${item.platform}`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: item.title, text });
+        return;
+      }
+      if (!navigator.clipboard) throw new Error("Sharing and clipboard access are not available in this browser.");
+      await navigator.clipboard.writeText(text);
+      notify("Download details copied to clipboard.");
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      notify(error instanceof Error ? error.message : "Could not share this download.", "error");
+    }
+  }
+
   return (
     <main className="app-shell">
-      <Navbar downloads={history.length} onHistory={() => setHistoryOpen(true)} />
-      <div className="main-content">
-        <div className="welcome-strip">
-          <div className="welcome-avatar"><span>✦</span></div>
-          <p>Little moments, <strong>kept forever.</strong></p>
-          <span className="welcome-sparkle">✧</span>
-        </div>
-
-        <div id="link-input">
-          <LinkInputCard
-            initialUrl={sharedUrl}
-            mode={batchMode}
-            loading={loading}
-            onModeChange={setBatchMode}
-            onFetch={fetchMedia}
+      {activeTab === "download" ? (
+        <DownloadPage
+          url={downloadUrl}
+          onUrlChange={setDownloadUrl}
+          batchMode={batchMode}
+          onBatchModeChange={setBatchMode}
+          media={media}
+          batchCount={batchCount}
+          selected={selectedItems}
+          onSelectedChange={setSelectedItems}
+          loading={loading}
+          fetchError={fetchError}
+          mode={format}
+          quality={quality}
+          downloading={downloading}
+          progress={progress}
+          downloadSpeed={downloadSpeed}
+          downloadEta={downloadEta}
+          downloadStage={downloadStage}
+          downloadError={downloadError}
+          trimStart={trimStart}
+          trimEnd={trimEnd}
+          onTrimChange={(range) => {
+            setTrimEnabled(range.enabled);
+            setTrimStart(range.start);
+            setTrimEnd(range.end || media?.duration || "00:00");
+          }}
+          onFetch={fetchMedia}
+          onModeChange={(next) => {
+            setFormat(next);
+            setQuality(media?.formats[next][0]?.format_id ?? "");
+          }}
+          onQualityChange={setQuality}
+          onDownload={startDownload}
+          onCancel={() => downloadController.current?.abort()}
+          onHistory={() => openLibrary("history")}
+          onFavorites={() => openLibrary("favorites")}
+          onSettings={() => navigate("settings")}
+          onHint={(message) => notify(message)}
+        />
+      ) : activeTab === "downloads" ? (
+        <DownloadsPage
+          initialTab={libraryTab}
+          items={history}
+          favorites={favorites}
+          onDownload={() => navigate("download")}
+          onPlay={setPlayerItem}
+          onShare={shareHistoryItem}
+          onDelete={deleteHistoryItem}
+          onToggleFavorite={toggleFavorite}
+        />
+      ) : activeTab === "profile" ? (
+        <ProfilePage
+          downloadCount={history.length}
+          historyCount={history.length}
+          favoritesCount={favorites.length}
+          onHistory={() => openLibrary("history")}
+          onFavorites={() => openLibrary("favorites")}
+          onSettings={() => navigate("settings")}
+          onHelp={() => notify("Help and support are coming soon.")}
+          onAbout={() => notify("SnapSave version 1.0.0")}
+          onPremium={() => navigate("premium")}
+        />
+      ) : activeTab === "settings" ? (
+        <SettingsPage
+          history={history}
+          onBack={() => navigate("profile")}
+          onClearHistory={clearHistory}
+          onHelp={() => notify("Help and support are coming soon.")}
+          onAbout={() => notify("SnapSave version 1.0.0")}
+        />
+      ) : activeTab === "premium" ? (
+        <PremiumPage
+          onBack={() => navigate("profile")}
+          onUpgrade={() => notify("Pro subscriptions and payment are not available yet. No payment has been started.")}
+        />
+      ) : (
+        <>
+          <Navbar
+            downloads={history.length}
+            onHistory={() => openLibrary("history")}
+            onPremium={() => navigate("premium")}
+            onSettings={() => navigate("settings")}
           />
-        </div>
+          <div className="main-content">
+            <HomeHero />
+
+            <div id="link-input">
+              <LinkInputCard
+                initialUrl={sharedUrl}
+                mode={batchMode}
+                loading={loading}
+                onModeChange={setBatchMode}
+                onFetch={fetchMedia}
+              />
+            </div>
 
         {loading && (
           <div className="skeleton-card" aria-label="Loading media preview">
@@ -299,12 +489,15 @@ export default function Home() {
           </motion.section>
         )}
 
-        <section className="trust-row"><span><span className="trust-icon"><Check size={12} /></span>Private by design</span><span><span className="trust-icon"><CircleHelp size={12} /></span>Just paste a link</span><span><span className="trust-icon"><FileVideo2 size={12} /></span>Ready for your library</span></section>
+        <HomeShowcase history={history} onPlay={setPlayerItem} onViewAll={() => navigate("downloads")} />
+        <section className="trust-row"><span><span className="trust-icon"><Check size={12} /></span>History stays on this device</span><span><span className="trust-icon"><CircleHelp size={12} /></span>Just paste a link</span><span><span className="trust-icon"><FileVideo2 size={12} /></span>Video & audio formats</span></section>
 
-        <div className="footnote"><span><FileAudio2 size={13} /> A little more room for what you love.</span><span>Made for moments worth keeping <span className="footnote-heart">♥</span></span></div>
-      </div>
+            <div className="footnote"><span><FileAudio2 size={13} /> A little more room for what you love.</span><span>Save media you have permission to download.</span></div>
+          </div>
+        </>
+      )}
 
-      <BottomNav active={activeTab} onNavigate={navigate} saves={history.length} />
+      <BottomNav active={activeTab === "settings" ? "profile" : activeTab === "downloads" ? "download" : activeTab} onNavigate={navigate} saves={history.length} />
       <HistoryDrawer open={historyOpen} items={history} onClose={() => setHistoryOpen(false)} onClear={clearHistory} onPlay={setPlayerItem} />
       <MiniPlayerModal item={playerItem} onClose={() => setPlayerItem(null)} />
 

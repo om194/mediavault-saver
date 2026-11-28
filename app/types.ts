@@ -39,7 +39,9 @@ export type HistoryItem = {
   thumbnail: string;
   format: string;
   quality: string;
+  filename?: string;
   createdAt: string;
   duration: string;
+  bytes?: number;
   localUri?: string;
 };
