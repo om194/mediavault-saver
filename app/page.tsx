@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { AlertCircle, Check, CircleHelp, Download, FileAudio2, FileVideo2, X } from "lucide-react";
-import { apiUrl, downloadMedia, responseError } from "@/app/lib/api";
+import { apiFetch, downloadMedia, responseError } from "@/app/lib/api";
 import BottomNav from "@/app/components/BottomNav";
 import HistoryDrawer from "@/app/components/HistoryDrawer";
 import LinkInputCard from "@/app/components/LinkInputCard";
@@ -96,7 +96,7 @@ export default function Home() {
     setMediaItems([]);
     try {
       const responses = await Promise.all(urls.map(async (url) => {
-        const response = await fetch(apiUrl("/api/fetch"), {
+        const response = await apiFetch("/api/fetch", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ url }),

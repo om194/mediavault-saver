@@ -1,11 +1,32 @@
 import { Capacitor } from "@capacitor/core";
 import { Directory, Filesystem } from "@capacitor/filesystem";
 
-const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000").replace(/\/+$/, "");
+const configuredApiBase = (
+  process.env.NEXT_PUBLIC_API_URL?.trim()
+  || (process.env.NODE_ENV === "production"
+    ? "https://mediavault-api-k5u8.onrender.com"
+    : "http://127.0.0.1:8000")
+);
+const API_BASE_URL = (
+  process.env.NODE_ENV === "development"
+    ? configuredApiBase.replace(/^http:\/\/localhost(?=:\d+|\/|$)/i, "http://127.0.0.1")
+    : configuredApiBase
+).replace(/\/+$/, "");
 const MAX_BROWSER_DOWNLOAD_BYTES = 128 * 1024 * 1024;
 
 export function apiUrl(path: string): string {
   return `${API_BASE_URL}${path.startsWith("/") ? path : `/${path}`}`;
+}
+
+export async function apiFetch(path: string, init?: RequestInit): Promise<Response> {
+  try {
+    return await fetch(apiUrl(path), init);
+  } catch (error) {
+    if (error instanceof TypeError) {
+      throw new Error(`Cannot connect to the media backend at ${API_BASE_URL}. Check the backend URL and availability.`);
+    }
+    throw error;
+  }
 }
 
 export async function responseError(response: Response): Promise<Error> {
@@ -49,7 +70,7 @@ export async function downloadMedia(
   signal: AbortSignal,
   onProgress: DownloadProgress,
 ): Promise<{ filename: string; bytes: number; localUri?: string }> {
-  const response = await fetch(apiUrl("/api/download"), {
+  const response = await apiFetch("/api/download", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),

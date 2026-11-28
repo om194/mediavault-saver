@@ -296,7 +296,16 @@ def _download_to_directory(request: DownloadRequest, url: str, output_dir: str) 
     if (start is None) != (end is None) or (start is not None and end is not None and start >= end):
         raise HTTPException(status_code=400, detail="Provide a valid trim range with start before end.")
 
-    info = _extract_info(url)
+    try:
+        info = _extract_info(url)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.warning("Media metadata extraction failed before download (%s)", type(exc).__name__)
+        raise HTTPException(
+            status_code=422,
+            detail="Could not read this media link. It may be private or unavailable.",
+        ) from exc
     raw_title = str(info.get("title") or "media")
     safe_title = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", raw_title).strip(" .")[:120] or "media"
     reserved_names = {"con", "prn", "aux", "nul", *(f"com{i}" for i in range(1, 10)), *(f"lpt{i}" for i in range(1, 10))}

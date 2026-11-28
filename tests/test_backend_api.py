@@ -35,6 +35,21 @@ def test_validate_media_url_allows_supported_hosts_and_rejects_arbitrary_urls() 
 
 
 @pytest.mark.parametrize(
+    "url",
+    [
+        "https://www.youtube.com/watch?v=abcdefghijk",
+        "https://youtube.com/watch?v=abcdefghijk",
+        "https://youtu.be/abcdefghijk",
+        "https://www.youtube.com/shorts/abcdefghijk",
+        "https://youtube.com/shorts/abcdefghijk?si=example",
+        "https://www.youtube.com/embed/abcdefghijk",
+    ],
+)
+def test_validate_media_url_accepts_common_youtube_urls(url: str) -> None:
+    assert main.validate_media_url(url) == url
+
+
+@pytest.mark.parametrize(
     ("raw", "expected"),
     [("00:45", 45), ("01:02:03", 3723), ("0:00", 0), (None, None)],
 )
@@ -169,3 +184,23 @@ def test_download_streams_file_with_attachment_header(monkeypatch: pytest.Monkey
     assert response.content == b"test-media"
     assert response.headers["content-disposition"].startswith("attachment;")
     assert "filename*=utf-8''A%20sample%20video.mp4" in response.headers["content-disposition"]
+
+
+def test_download_returns_json_error_when_metadata_extraction_fails(monkeypatch: pytest.MonkeyPatch) -> None:
+    def fail_extraction(_url: str) -> dict[str, object]:
+        raise RuntimeError("extractor failure")
+
+    monkeypatch.setattr(main, "_extract_info", fail_extraction)
+    response = client.post(
+        "/api/download",
+        json={
+            "url": "https://www.youtube.com/watch?v=abcdefghijk",
+            "format_id": "137",
+            "audio_only": False,
+        },
+    )
+
+    assert response.status_code == 422
+    assert response.json() == {
+        "detail": "Could not read this media link. It may be private or unavailable."
+    }

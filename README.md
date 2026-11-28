@@ -15,6 +15,11 @@ with optional clip trimming. It intentionally accepts links only from supported 
 Instagram, TikTok, X/Twitter, Facebook, Pinterest); arbitrary direct URLs are rejected so the API is not an
 open server-side URL fetcher. Download only media you have the right to save.
 
+Production frontend builds use `NEXT_PUBLIC_API_URL` when set. If it is unset, they use the deployed
+`mediavault-api-k5u8.onrender.com` backend; development builds default to `http://127.0.0.1:8000`.
+Set `NEXT_PUBLIC_API_URL` in Vercel and rebuild after changing it, since static exports bake the value into
+the frontend bundle.
+
 On Windows, install FFmpeg once if it is not already installed:
 
 ```powershell
@@ -32,12 +37,12 @@ $env:YTDL_FFMPEG = $ffmpeg.FullName
 .\.venv\Scripts\python.exe -m uvicorn backend.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
-Keep that terminal open. Check `http://localhost:8000/health`; it should return
+Keep that terminal open. Check `http://127.0.0.1:8000/health`; it should return
 `{"status":"ok","ffmpeg":"available"}`. In a second PowerShell from the project root, start the frontend:
 
 ```powershell
 npm install
-$env:NEXT_PUBLIC_API_URL = "http://localhost:8000"
+$env:NEXT_PUBLIC_API_URL = "http://127.0.0.1:8000"
 npm run dev
 ```
 
@@ -50,6 +55,8 @@ The backend can also run in Docker:
 docker build -f backend\Dockerfile -t snapsave-api .
 docker run --rm -p 8000:8000 snapsave-api
 ```
+
+The backend image includes FFmpeg, yt-dlp's default extras (including its YouTube EJS components), and the Deno runtime used for YouTube JavaScript challenges. It binds to `0.0.0.0` and uses the hosting provider's `PORT` value, falling back to port 8000 for local Docker runs.
 
 For a shareable Android APK, deploy the backend first so every phone can reach it. This repository includes a
 Render Blueprint (`render.yaml`): connect the GitHub repository in Render and create the `mediavault-api`
