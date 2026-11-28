@@ -186,9 +186,15 @@ def test_download_streams_file_with_attachment_header(monkeypatch: pytest.Monkey
     assert "filename*=utf-8''A%20sample%20video.mp4" in response.headers["content-disposition"]
 
 
-def test_download_returns_json_error_when_metadata_extraction_fails(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_download_returns_json_error_when_metadata_extraction_fails(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     def fail_extraction(_url: str) -> dict[str, object]:
-        raise RuntimeError("extractor failure")
+        raise RuntimeError(
+            "extractor failure https://youtube.com/watch?v=abcdefghijk&sig=private "
+            "authorization=secret-value\nCookie: session=first-secret; auth=second-secret"
+        )
 
     monkeypatch.setattr(main, "_extract_info", fail_extraction)
     response = client.post(
@@ -203,4 +209,65 @@ def test_download_returns_json_error_when_metadata_extraction_fails(monkeypatch:
     assert response.status_code == 422
     assert response.json() == {
         "detail": "Could not read this media link. It may be private or unavailable."
+    }
+    assert "exception_type=RuntimeError" in caplog.text
+    assert f"yt_dlp_version={main.yt_dlp.version.__version__}" in caplog.text
+    assert "hostname=www.youtube.com" in caplog.text
+    assert "extractor failure" in caplog.text
+    assert "secret-value" not in caplog.text
+    assert "first-secret" not in caplog.text
+    assert "second-secret" not in caplog.text
+    assert "abcdefghijk" not in caplog.text
+
+
+def test_fetch_logs_extraction_exception_without_url_secrets(monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture) -> None:
+    def fail_extraction(_url: str) -> dict[str, object]:
+        raise RuntimeError("ERROR: private https://youtube.com/watch?v=abcdefghijk&sig=private")
+
+    monkeypatch.setattr(main, "_extract_info", fail_extraction)
+    response = client.post(
+        "/api/fetch",
+        json={"url": "https://youtube.com/watch?v=abcdefghijk&token=private"},
+    )
+
+    assert response.status_code == 422
+    assert "exception_type=RuntimeError" in caplog.text
+    assert "hostname=youtube.com" in caplog.text
+    assert "ERROR: private" in caplog.text
+    assert "abcdefghijk" not in caplog.text
+    assert "private" in caplog.text
+    assert "token=" not in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("path", "payload"),
+    [
+        ("/api/fetch", {"url": "https://youtube.com/shorts/abcdefghijk"}),
+        (
+            "/api/download",
+            {
+                "url": "https://youtube.com/shorts/abcdefghijk",
+                "format_id": "137",
+                "audio_only": False,
+            },
+        ),
+    ],
+)
+def test_youtube_bot_challenge_returns_controlled_forbidden_response(
+    monkeypatch: pytest.MonkeyPatch,
+    path: str,
+    payload: dict[str, object],
+) -> None:
+    def fail_with_bot_challenge(_url: str) -> dict[str, object]:
+        raise main.yt_dlp.utils.DownloadError(
+            "[youtube] abcdefghijk: Sign in to confirm you're not a bot."
+        )
+
+    monkeypatch.setattr(main, "_extract_info", fail_with_bot_challenge)
+
+    response = client.post(path, json=payload)
+
+    assert response.status_code == 403
+    assert response.json() == {
+        "detail": "YouTube requires additional verification for this request. Try again later."
     }

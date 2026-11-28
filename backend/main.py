@@ -31,6 +31,18 @@ SUPPORTED_HOSTS = {
     "facebook.com", "www.facebook.com", "m.facebook.com", "web.facebook.com", "fb.watch",
     "pinterest.com", "www.pinterest.com", "pin.it",
 }
+URL_IN_ERROR_PATTERN = re.compile(r"https?://[^\s\"'<>]+", re.IGNORECASE)
+SENSITIVE_HEADER_PATTERN = re.compile(
+    r"(?i)\b(cookie|set-cookie|authorization|proxy-authorization)\b\s*:"
+)
+SENSITIVE_INLINE_PATTERN = re.compile(
+    r"(?i)\b(cookie|set-cookie|authorization|proxy-authorization)\b\s*=.*$"
+)
+SENSITIVE_VALUE_PATTERN = re.compile(
+    r"(?i)\b(authorization|proxy-authorization|api[_-]?key|access[_-]?token|"
+    r"refresh[_-]?token|password|secret|signature|sig)"
+    r"\b\s*[:=]\s*[^,\s;]+"
+)
 
 app = FastAPI(title="SnapSave Media API", version="1.0.0")
 app.add_middleware(
@@ -257,6 +269,41 @@ def _extract_info(url: str) -> dict[str, Any]:
     return result
 
 
+def _log_ytdlp_failure(operation: str, url: str, exc: Exception) -> None:
+    error = getattr(exc, "msg", None)
+    if not isinstance(error, str) or not error:
+        error = str(exc)
+    error = " ".join(
+        (
+            "<redacted sensitive diagnostic>"
+            if SENSITIVE_HEADER_PATTERN.search(line)
+            else SENSITIVE_INLINE_PATTERN.sub(r"\1=<redacted>", URL_IN_ERROR_PATTERN.sub("<url>", line))
+        )
+        for line in error.splitlines()
+    )
+    error = SENSITIVE_VALUE_PATTERN.sub("<redacted>", error)
+    error = re.sub(r"\s+", " ", error).strip()[:1000]
+    hostname = urlsplit(url).hostname or "unknown"
+    logger.warning(
+        "yt-dlp %s failed: exception_type=%s yt_dlp_version=%s hostname=%s error=%s",
+        operation,
+        type(exc).__name__,
+        yt_dlp.version.__version__,
+        hostname,
+        error,
+    )
+
+
+def _is_youtube_bot_challenge(url: str, exc: Exception) -> bool:
+    hostname = (urlsplit(url).hostname or "").lower()
+    message = str(exc).lower().replace("’", "'")
+    return (
+        (hostname == "youtu.be" or hostname.endswith("youtube.com"))
+        and "sign in to confirm" in message
+        and "not a bot" in message
+    )
+
+
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok", "ffmpeg": "available" if _ffmpeg_location() else "missing"}
@@ -270,7 +317,12 @@ def fetch_media(request: FetchRequest) -> dict[str, Any]:
     except HTTPException:
         raise
     except Exception as exc:
-        logger.warning("Media metadata extraction failed (%s)", type(exc).__name__)
+        _log_ytdlp_failure("metadata extraction", url, exc)
+        if _is_youtube_bot_challenge(url, exc):
+            raise HTTPException(
+                status_code=403,
+                detail="YouTube requires additional verification for this request. Try again later.",
+            ) from exc
         raise HTTPException(status_code=422, detail="Could not read this media link. It may be private or unavailable.") from exc
 
     raw_entries = result.get("entries")
@@ -301,7 +353,12 @@ def _download_to_directory(request: DownloadRequest, url: str, output_dir: str) 
     except HTTPException:
         raise
     except Exception as exc:
-        logger.warning("Media metadata extraction failed before download (%s)", type(exc).__name__)
+        _log_ytdlp_failure("metadata extraction before download", url, exc)
+        if _is_youtube_bot_challenge(url, exc):
+            raise HTTPException(
+                status_code=403,
+                detail="YouTube requires additional verification for this request. Try again later.",
+            ) from exc
         raise HTTPException(
             status_code=422,
             detail="Could not read this media link. It may be private or unavailable.",
@@ -376,7 +433,7 @@ def _download_to_directory(request: DownloadRequest, url: str, output_dir: str) 
     except HTTPException:
         raise
     except Exception as exc:
-        logger.warning("Media download failed (%s)", type(exc).__name__)
+        _log_ytdlp_failure("download", url, exc)
         if "ffmpeg" in str(exc).lower():
             raise HTTPException(
                 status_code=503,
