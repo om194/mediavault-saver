@@ -53,7 +53,7 @@ export function HomeHero() {
         className="home-hero"
         initial={{ opacity: 0, y: 14 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.45, ease: "easeOut" }}
+        transition={{ duration: 0.38, delay: 0.12, ease: "easeOut" }}
         aria-labelledby="home-hero-title"
       >
         <div className="hero-copy">
@@ -116,9 +116,18 @@ export default function HomeShowcase({ history, onPlay, onViewAll }: Props) {
         </div>
 
         {history.length > 0 ? (
-          <div className="recent-list">
+          <motion.div
+            className="recent-list"
+            initial="hidden"
+            animate="show"
+            variants={{ hidden: {}, show: { transition: { staggerChildren: 0.06 } } }}
+          >
             {history.slice(0, 3).map((item) => (
-              <article className="recent-item" key={item.id}>
+              <motion.article
+                className="recent-item"
+                key={item.id}
+                variants={{ hidden: { opacity: 0, y: 8 }, show: { opacity: 1, y: 0, transition: { duration: 0.22 } } }}
+              >
                 <button className="recent-thumb" onClick={() => onPlay(item)} aria-label={`Play ${item.title}`}>
                   {item.thumbnail ? <img src={item.thumbnail} alt="" /> : <span className="recent-thumb-placeholder"><ArrowDownToLine size={18} /></span>}
                   <span className="recent-play"><Play size={12} fill="currentColor" /></span>
@@ -129,14 +138,14 @@ export default function HomeShowcase({ history, onPlay, onViewAll }: Props) {
                 </button>
                 <span className="recent-format"><Check size={12} /> {item.format}</span>
                 <button className="recent-more" onClick={onViewAll} aria-label={`More options for ${item.title}`}><span /><span /><span /></button>
-              </article>
+              </motion.article>
             ))}
-          </div>
+          </motion.div>
         ) : (
-          <div className="recent-empty">
+          <motion.div className="recent-empty" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22 }}>
             <span><ArrowDownToLine size={19} /></span>
             <div><strong>Your recent saves will appear here</strong><small>Fetch a link and save something to start your library.</small></div>
-          </div>
+          </motion.div>
         )}
       </section>
     </>

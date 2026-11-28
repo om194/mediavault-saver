@@ -1,5 +1,6 @@
 "use client";
 
+import { motion } from "framer-motion";
 import { ArrowDownToLine, Crown, Settings } from "lucide-react";
 
 type Props = {
@@ -11,7 +12,7 @@ type Props = {
 
 export default function Navbar({ downloads, onHistory, onPremium, onSettings }: Props) {
   return (
-    <header className="topbar">
+    <motion.header className="topbar" initial={{ opacity: 0, y: -7 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25, delay: 0.05, ease: "easeOut" }}>
       <a className="brand" href="/" aria-label="SnapSave home">
         <span className="brand-mark">
           <ArrowDownToLine size={25} strokeWidth={2.5} />
@@ -28,6 +29,6 @@ export default function Navbar({ downloads, onHistory, onPremium, onSettings }: 
           {downloads > 0 && <span className="history-count">{downloads}</span>}
         </button>
       </div>
-    </header>
+    </motion.header>
   );
 }

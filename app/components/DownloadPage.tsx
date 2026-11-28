@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import AnimatedNumber from "@/app/components/AnimatedNumber";
 import {
   AlertCircle,
   ArrowDownToLine,
@@ -145,6 +147,20 @@ export default function DownloadPage({
     error: "Download error",
     idle: "",
   }[downloadStage];
+  const ctaIcon = downloading
+    ? <LoaderCircle className="spin" size={23} />
+    : downloadStage === "completed"
+      ? <Check size={23} />
+      : downloadStage === "error"
+        ? <AlertCircle size={23} />
+        : <ArrowDownToLine size={25} />;
+  const ctaLabel = downloading
+    ? statusLabel || "Downloading…"
+    : downloadStage === "completed"
+      ? "Download Complete"
+      : downloadStage === "error"
+        ? "Retry Download"
+        : "Download Now";
 
   return (
     <div className="download-page">
@@ -190,12 +206,17 @@ export default function DownloadPage({
               {loading ? <><LoaderCircle className="spin" size={20} /> Fetching metadata…</> : <><ArrowDownToLine size={22} /> Get Video Info</>}
             </button>
           </form>
-          {fetchError && !loading && <p className="download-inline-error"><AlertCircle size={15} />{fetchError}</p>}
-          {loading && <div className="download-fetch-status" role="status"><LoaderCircle className="spin" size={16} /> Fetching metadata from the source…</div>}
+          {fetchError && !loading && <motion.p className="download-inline-error" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0, x: [0, -2, 2, 0] }} transition={{ duration: 0.24 }}><AlertCircle size={15} />{fetchError}</motion.p>}
+          {loading && (
+            <motion.div className="download-loading-card" role="status" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
+              <span className="download-loading-thumb shimmer" />
+              <span className="download-loading-copy"><i className="shimmer" /><i className="shimmer" /><i className="shimmer" /><small><LoaderCircle className="spin" size={13} /> Fetching metadata from the source…</small></span>
+            </motion.div>
+          )}
         </section>
 
         {media && !loading && (
-          <>
+          <motion.div className="download-result" key={media.id} initial={{ opacity: 0, y: 18, scale: 0.985 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 0.28, ease: "easeOut" }}>
             <section className="download-media-card" aria-label="Video information">
               <div className="download-thumbnail">
                 {media.thumbnail ? <img src={media.thumbnail} alt="" /> : <span><Image size={28} /></span>}
@@ -231,26 +252,26 @@ export default function DownloadPage({
             <section className="download-options" aria-labelledby="download-options-title">
               <h2 id="download-options-title"><Zap size={19} fill="currentColor" /> Choose Download Option</h2>
               <div className="download-option-grid">
-                <button type="button" className={`download-option ${option === "video-audio" ? "selected" : ""}`} onClick={() => chooseOption("video-audio")} disabled={!hasVideo} aria-pressed={option === "video-audio"}>
+                <motion.button type="button" className={`download-option ${option === "video-audio" ? "selected" : ""}`} onClick={() => chooseOption("video-audio")} disabled={!hasVideo} aria-pressed={option === "video-audio"} whileHover={!hasVideo ? undefined : { y: -1 }} whileTap={!hasVideo ? undefined : { scale: 0.985 }}>
                   <Video size={28} />
                   <span><strong>Video + Audio</strong><small>Best available quality</small></span>
                   {option === "video-audio" && <Check className="option-check" size={19} />}
-                </button>
-                <button type="button" className={`download-option ${option === "video-only" ? "selected" : ""}`} onClick={() => chooseOption("video-only")} disabled={!availableVideoOnly.length} aria-pressed={option === "video-only"} title={!availableVideoOnly.length ? "The source does not provide a compatible video-only format." : undefined}>
+                </motion.button>
+                <motion.button type="button" className={`download-option ${option === "video-only" ? "selected" : ""}`} onClick={() => chooseOption("video-only")} disabled={!availableVideoOnly.length} aria-pressed={option === "video-only"} title={!availableVideoOnly.length ? "The source does not provide a compatible video-only format." : undefined} whileHover={!availableVideoOnly.length ? undefined : { y: -1 }} whileTap={!availableVideoOnly.length ? undefined : { scale: 0.985 }}>
                   <MonitorPlay size={28} />
                   <span><strong>Video Only</strong><small>{availableVideoOnly.length ? "No audio" : "Not available from source"}</small></span>
                   {option === "video-only" && <Check className="option-check" size={19} />}
-                </button>
-                <button type="button" className={`download-option ${option === "audio-only" ? "selected" : ""}`} onClick={() => chooseOption("audio-only")} disabled={!hasAudio} aria-pressed={option === "audio-only"}>
+                </motion.button>
+                <motion.button type="button" className={`download-option ${option === "audio-only" ? "selected" : ""}`} onClick={() => chooseOption("audio-only")} disabled={!hasAudio} aria-pressed={option === "audio-only"} whileHover={!hasAudio ? undefined : { y: -1 }} whileTap={!hasAudio ? undefined : { scale: 0.985 }}>
                   <Music2 size={28} />
                   <span><strong>Audio Only</strong><small>{(mode === "audio" ? selectedFormat?.label : media.formats.audio[0]?.label) ?? "Audio format"}</small></span>
                   {option === "audio-only" && <Check className="option-check" size={19} />}
-                </button>
-                <button type="button" className={`download-option ${option === "custom" ? "selected" : ""}`} onClick={() => chooseOption("custom")} disabled={!hasVideo} aria-pressed={option === "custom"}>
+                </motion.button>
+                <motion.button type="button" className={`download-option ${option === "custom" ? "selected" : ""}`} onClick={() => chooseOption("custom")} disabled={!hasVideo} aria-pressed={option === "custom"} whileHover={!hasVideo ? undefined : { y: -1 }} whileTap={!hasVideo ? undefined : { scale: 0.985 }}>
                   <Image size={28} />
                   <span><strong>Custom Quality</strong><small>{qualitySummary(media, "video")}</small></span>
                   {option === "custom" && <Check className="option-check" size={19} />}
-                </button>
+                </motion.button>
               </div>
             </section>
 
@@ -269,22 +290,42 @@ export default function DownloadPage({
                 <ChevronDown size={18} />
               </span>
             </label>
-            <button className="download-now-button" type="button" onClick={onDownload} disabled={!selectedFormat || downloading}>
-              {downloading ? <><LoaderCircle className="spin" size={23} /> {statusLabel || "Downloading…"}</> : <><ArrowDownToLine size={25} /> Download Now</>}
-            </button>
+            <motion.button className={`download-now-button ${downloadStage}`} type="button" onClick={onDownload} disabled={!selectedFormat || downloading}
+              animate={!downloading && downloadStage === "idle" ? { scale: [1, 1.008, 1] } : { scale: 1 }}
+              transition={!downloading && downloadStage === "idle" ? { duration: 2.8, repeat: Infinity, ease: "easeInOut" } : { duration: 0.16 }}
+              whileHover={!downloading ? { scale: 1.015 } : undefined}
+              whileTap={!downloading ? { scale: 0.975 } : undefined}
+            >
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.span className="download-cta-content" key={`${downloadStage}-${ctaLabel}`} initial={{ opacity: 0, y: 4, scale: 0.94 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -4, scale: 0.94 }} transition={{ duration: 0.14 }}>
+                  {ctaIcon}{ctaLabel}
+                </motion.span>
+              </AnimatePresence>
+            </motion.button>
 
             {(downloading || downloadStage === "completed" || downloadStage === "error") && (
-              <section className={`download-status ${downloadStage}`} aria-live="polite">
+              <motion.section className={`download-status ${downloadStage}`} aria-live="polite" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }}>
                 <div className="download-status-head">
-                  <span className="download-status-icon">{downloadStage === "completed" ? <Check size={17} /> : downloadStage === "error" ? <AlertCircle size={17} /> : <LoaderCircle className="spin" size={17} />}</span>
-                  <span><strong>{statusLabel}</strong><small>{downloadStage === "error" ? downloadError : downloadStage === "completed" ? "Your file has been saved successfully." : downloadSpeed || "Waiting for download data…"}</small></span>
-                  {downloading && progress !== null && <strong className="download-percent">{progress}%</strong>}
+                  <AnimatePresence mode="wait" initial={false}>
+                    <motion.span
+                      key={downloadStage}
+                      className="download-status-icon"
+                      initial={{ opacity: 0, scale: 0.7 }}
+                      animate={downloadStage === "error" ? { opacity: 1, scale: 1, x: [0, -3, 3, 0] } : { opacity: 1, scale: 1, x: 0 }}
+                      exit={{ opacity: 0, scale: 0.75 }}
+                      transition={{ duration: 0.2 }}
+                    >
+                      {downloadStage === "completed" ? <Check size={17} /> : downloadStage === "error" ? <AlertCircle size={17} /> : <LoaderCircle className="spin" size={17} />}
+                    </motion.span>
+                  </AnimatePresence>
+                  <span><strong>{statusLabel}</strong><motion.small key={`${downloadStage}-${downloadSpeed}-${downloadError}`} initial={{ opacity: 0, y: 2 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.14 }}>{downloadStage === "error" ? downloadError : downloadStage === "completed" ? "Your file has been saved successfully." : downloadSpeed || "Waiting for download data…"}</motion.small></span>
+                  {downloading && progress !== null && <strong className="download-percent"><AnimatedNumber value={progress} />%</strong>}
                 </div>
-                {downloading && <div className={`download-progress-track ${progress === null ? "indeterminate" : ""}`}><i style={progress === null ? undefined : { width: `${progress}%` }} /></div>}
-                {downloading && <div className="download-status-foot"><span>{downloadEta || (progress === null ? "Progress unavailable" : "Receiving media")}</span><button type="button" onClick={onCancel}>Cancel</button></div>}
-              </section>
+                {downloading && <div className={`download-progress-track ${progress === null ? "indeterminate" : ""}`}><motion.i initial={false} animate={progress === null ? { x: ["-100%", "360%"] } : { width: `${progress}%`, x: 0 }} transition={progress === null ? { duration: 1.2, repeat: Infinity, ease: "easeInOut" } : { duration: 0.24, ease: "linear" }} /></div>}
+                {downloading && <div className="download-status-foot"><motion.span key={downloadEta} initial={{ opacity: 0.75 }} animate={{ opacity: 1 }} transition={{ duration: 0.14 }}>{downloadEta || (progress === null ? "Progress unavailable" : "Receiving media")}</motion.span><button type="button" onClick={onCancel}>Cancel</button></div>}
+              </motion.section>
             )}
-          </>
+          </motion.div>
         )}
 
         <section className="download-security" aria-label="Download benefits">

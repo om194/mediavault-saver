@@ -1,5 +1,7 @@
 "use client";
 
+import { motion } from "framer-motion";
+import AnimatedNumber from "@/app/components/AnimatedNumber";
 import {
   ArrowDownToLine,
   ChevronRight,
@@ -66,61 +68,63 @@ export default function ProfilePage({
       </header>
 
       <main className="profile-content">
-        <section className="profile-hero" aria-labelledby="profile-title">
-          <div className="profile-avatar-ring"><span className="profile-avatar"><UserRound size={52} strokeWidth={1.45} /></span></div>
+        <motion.section className="profile-hero" aria-labelledby="profile-title" initial="hidden" animate="show" variants={{ hidden: {}, show: { transition: { staggerChildren: 0.07 } } }}>
+          <motion.div className="profile-avatar-ring" variants={{ hidden: { opacity: 0, scale: 0.88 }, show: { opacity: 1, scale: 1, transition: { duration: 0.28 } } }}><span className="profile-avatar"><UserRound size={52} strokeWidth={1.45} /></span></motion.div>
           <div className="profile-identity">
             <h1 id="profile-title">Guest</h1>
             <p className="profile-username">Username not set</p>
             <span className="profile-account-state"><ShieldCheck size={14} /> Local profile · No account linked</span>
           </div>
           <p className="profile-tagline">“Your moments, kept on this device.”</p>
-          <Crown className="profile-hero-crown" size={76} strokeWidth={1.15} aria-hidden="true" />
-        </section>
+          <motion.div className="profile-hero-crown" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.3, delay: 0.18 }} aria-hidden="true"><Crown size={76} strokeWidth={1.15} /></motion.div>
+        </motion.section>
 
-        <section className="profile-stats" aria-label="Your activity">
-          <article className="profile-stat-card">
+        <motion.section className="profile-stats" aria-label="Your activity" initial="hidden" animate="show" variants={{ hidden: {}, show: { transition: { staggerChildren: 0.07, delayChildren: 0.08 } } }}>
+          <motion.article className="profile-stat-card" variants={{ hidden: { opacity: 0, y: 8 }, show: { opacity: 1, y: 0, transition: { duration: 0.22 } } }}>
             <span className="profile-stat-icon downloads"><Download size={23} /></span>
-            <strong>{downloadCount}</strong><small>Downloads</small>
-          </article>
-          <article className="profile-stat-card">
+            <motion.strong initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }}><AnimatedNumber value={downloadCount} duration={0.65} /></motion.strong><small>Downloads</small>
+          </motion.article>
+          <motion.article className="profile-stat-card" variants={{ hidden: { opacity: 0, y: 8 }, show: { opacity: 1, y: 0, transition: { duration: 0.22 } } }}>
             <span className="profile-stat-icon favorites"><Heart size={23} /></span>
-            <strong>{favoritesCount}</strong><small>Favorites</small>
-          </article>
-          <article className="profile-stat-card">
+            <motion.strong initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }}><AnimatedNumber value={favoritesCount} duration={0.65} /></motion.strong><small>Favorites</small>
+          </motion.article>
+          <motion.article className="profile-stat-card" variants={{ hidden: { opacity: 0, y: 8 }, show: { opacity: 1, y: 0, transition: { duration: 0.22 } } }}>
             <span className="profile-stat-icon history"><History size={23} /></span>
-            <strong>{historyCount}</strong><small>History</small>
-          </article>
-        </section>
+            <motion.strong initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }}><AnimatedNumber value={historyCount} duration={0.65} /></motion.strong><small>History</small>
+          </motion.article>
+        </motion.section>
 
-        <section className="profile-membership" aria-label="Membership status">
+        <motion.section className="profile-membership" aria-label="Membership status" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.24, delay: 0.12 }}>
           <span className="profile-membership-crown"><Crown size={27} fill="currentColor" /></span>
           <div className="profile-membership-copy">
             <strong>Plan unavailable</strong>
             <small>Membership details aren’t available in this app</small>
           </div>
           <span className="profile-membership-status">Not connected</span>
-          <button type="button" className="profile-upgrade" onClick={onPremium}>Explore Pro</button>
-        </section>
+          <motion.button type="button" className="profile-upgrade" onClick={onPremium} whileTap={{ scale: 0.97 }}>Explore Pro</motion.button>
+        </motion.section>
 
-        <nav className="profile-menu" aria-label="Profile menu">
+        <motion.nav className="profile-menu" aria-label="Profile menu" initial="hidden" animate="show" variants={{ hidden: {}, show: { transition: { staggerChildren: 0.045, delayChildren: 0.12 } } }}>
           {menuItems.map(({ title, description, Icon, action }) => (
-            <button
+            <motion.button
               type="button"
               className="profile-menu-card"
               key={title}
               onClick={() => activate(action)}
               aria-current={action === "profile" ? "page" : undefined}
+              variants={{ hidden: { opacity: 0, y: 7 }, show: { opacity: 1, y: 0, transition: { duration: 0.2 } } }}
+              whileTap={{ scale: 0.985 }}
             >
               <span className="profile-menu-icon"><Icon size={24} /></span>
               <span className="profile-menu-copy"><strong>{title}</strong><small>{description}</small></span>
               <ChevronRight className="profile-menu-arrow" size={21} />
-            </button>
+            </motion.button>
           ))}
-        </nav>
+        </motion.nav>
 
-        <button className="profile-logout" type="button" disabled title="There is no signed-in account to log out of.">
+        <motion.button className="profile-logout" type="button" disabled title="There is no signed-in account to log out of." initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2, delay: 0.25 }}>
           <LogOut size={21} /><span>Log out</span><small>Not signed in</small>
-        </button>
+        </motion.button>
         <p className="profile-note">Your download history is stored locally on this device.</p>
       </main>
     </div>

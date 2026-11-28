@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Capacitor } from "@capacitor/core";
+import { motion } from "framer-motion";
+import usePrefersReducedMotion from "@/app/lib/usePrefersReducedMotion";
 import {
   ArrowDownToLine,
   AudioLines,
@@ -79,16 +81,11 @@ function FutureBadge() {
 
 export default function SettingsPage({ history, onBack, onClearHistory, onHelp, onAbout }: Props) {
   const [nativeStorage, setNativeStorage] = useState(false);
-  const [reducedMotion, setReducedMotion] = useState(false);
+  const reducedMotion = usePrefersReducedMotion();
   const historyBytes = useMemo(() => new Blob([JSON.stringify(history)]).size, [history]);
 
   useEffect(() => {
     setNativeStorage(Capacitor.isNativePlatform());
-    const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
-    setReducedMotion(preference.matches);
-    const updatePreference = (event: MediaQueryListEvent) => setReducedMotion(event.matches);
-    preference.addEventListener("change", updatePreference);
-    return () => preference.removeEventListener("change", updatePreference);
   }, []);
 
   function clearSavedHistory() {
@@ -108,13 +105,13 @@ export default function SettingsPage({ history, onBack, onClearHistory, onHelp, 
         <button className="settings-back-button" type="button" onClick={onBack}><ChevronLeft size={17} /> Profile</button>
       </header>
 
-      <main className="settings-content">
-        <div className="settings-title">
+      <motion.main className="settings-content" initial="hidden" animate="show" variants={{ hidden: {}, show: { transition: { staggerChildren: 0.07, delayChildren: 0.04 } } }}>
+        <motion.div className="settings-title" variants={{ hidden: { opacity: 0, y: 7 }, show: { opacity: 1, y: 0, transition: { duration: 0.22 } } }}>
           <span className="settings-title-icon"><Settings size={22} /></span>
           <span><h1>Settings</h1><p>Make SnapSave work the way you like.</p></span>
-        </div>
+        </motion.div>
 
-        <section className="settings-section" aria-labelledby="settings-download-title">
+        <motion.section className="settings-section" aria-labelledby="settings-download-title" variants={{ hidden: { opacity: 0, y: 8 }, show: { opacity: 1, y: 0, transition: { duration: 0.22 } } }}>
           <div className="settings-section-heading"><span><Download size={17} /></span><div><h2 id="settings-download-title">Download</h2><p>Default format and download behavior</p></div></div>
           <div className="settings-section-body">
             <SettingRow icon={HardDrive} title="Default quality" description="Quality choices depend on the media source." disabled>
@@ -130,9 +127,9 @@ export default function SettingsPage({ history, onBack, onClearHistory, onHelp, 
               <FutureBadge />
             </SettingRow>
           </div>
-        </section>
+        </motion.section>
 
-        <section className="settings-section" aria-labelledby="settings-appearance-title">
+        <motion.section className="settings-section" aria-labelledby="settings-appearance-title" variants={{ hidden: { opacity: 0, y: 8 }, show: { opacity: 1, y: 0, transition: { duration: 0.22 } } }}>
           <div className="settings-section-heading"><span><Palette size={17} /></span><div><h2 id="settings-appearance-title">Appearance</h2><p>Theme and motion preferences</p></div></div>
           <div className="settings-section-body">
             <SettingRow icon={Moon} title="Theme" description="SnapSave currently uses its dark appearance." disabled>
@@ -145,9 +142,9 @@ export default function SettingsPage({ history, onBack, onClearHistory, onHelp, 
               <FutureBadge />
             </SettingRow>
           </div>
-        </section>
+        </motion.section>
 
-        <section className="settings-section" aria-labelledby="settings-storage-title">
+        <motion.section className="settings-section" aria-labelledby="settings-storage-title" variants={{ hidden: { opacity: 0, y: 8 }, show: { opacity: 1, y: 0, transition: { duration: 0.22 } } }}>
           <div className="settings-section-heading"><span><Database size={17} /></span><div><h2 id="settings-storage-title">Storage</h2><p>Download location and saved app data</p></div></div>
           <div className="settings-section-body">
             <SettingRow icon={HardDrive} title="Download location" description={nativeStorage ? "Saved to Documents/SnapSave in the app's documents directory." : "Files are saved using your browser's download location."}>
@@ -159,15 +156,15 @@ export default function SettingsPage({ history, onBack, onClearHistory, onHelp, 
             <SettingRow icon={Database} title="History storage" description={`${history.length} saved ${history.length === 1 ? "item" : "items"} · Stored on this device`}>
               <span className="settings-value">{formatBytes(historyBytes)}</span>
             </SettingRow>
-            <button type="button" className="settings-action-row" onClick={clearSavedHistory} disabled={!history.length}>
+            <motion.button type="button" className="settings-action-row" onClick={clearSavedHistory} disabled={!history.length} whileTap={history.length ? { scale: 0.985 } : undefined}>
               <span className="settings-row-icon danger"><Trash2 size={18} /></span>
               <span className="settings-row-copy"><strong>Clear saved history</strong><small>Remove local download records from this device</small></span>
               <ChevronRight size={18} />
-            </button>
+            </motion.button>
           </div>
-        </section>
+        </motion.section>
 
-        <section className="settings-section" aria-labelledby="settings-privacy-title">
+        <motion.section className="settings-section" aria-labelledby="settings-privacy-title" variants={{ hidden: { opacity: 0, y: 8 }, show: { opacity: 1, y: 0, transition: { duration: 0.22 } } }}>
           <div className="settings-section-heading"><span><ShieldCheck size={17} /></span><div><h2 id="settings-privacy-title">Privacy &amp; Security</h2><p>How SnapSave handles your data</p></div></div>
           <div className="settings-section-body">
             <SettingRow icon={LockKeyhole} title="Local history" description="Download history is stored in this browser on this device.">
@@ -178,29 +175,29 @@ export default function SettingsPage({ history, onBack, onClearHistory, onHelp, 
             </SettingRow>
             <SettingRow icon={Database} title="Privacy controls" description="Use Clear saved history above to remove local records." />
           </div>
-        </section>
+        </motion.section>
 
-        <section className="settings-section" aria-labelledby="settings-app-title">
+        <motion.section className="settings-section" aria-labelledby="settings-app-title" variants={{ hidden: { opacity: 0, y: 8 }, show: { opacity: 1, y: 0, transition: { duration: 0.22 } } }}>
           <div className="settings-section-heading"><span><Info size={17} /></span><div><h2 id="settings-app-title">App</h2><p>Version and support resources</p></div></div>
           <div className="settings-section-body">
             <SettingRow icon={Info} title="Version" description="SnapSave application version">
               <span className="settings-value">1.0.0</span>
             </SettingRow>
-            <button type="button" className="settings-action-row" onClick={onAbout}>
+            <motion.button type="button" className="settings-action-row" onClick={onAbout} whileTap={{ scale: 0.985 }}>
               <span className="settings-row-icon"><Info size={18} /></span>
               <span className="settings-row-copy"><strong>About SnapSave</strong><small>Application information</small></span>
               <ChevronRight size={18} />
-            </button>
-            <button type="button" className="settings-action-row" onClick={onHelp}>
+            </motion.button>
+            <motion.button type="button" className="settings-action-row" onClick={onHelp} whileTap={{ scale: 0.985 }}>
               <span className="settings-row-icon"><CircleHelp size={18} /></span>
               <span className="settings-row-copy"><strong>Help &amp; Support</strong><small>Help using the app</small></span>
               <ChevronRight size={18} />
-            </button>
+            </motion.button>
           </div>
-        </section>
+        </motion.section>
 
         <p className="settings-footnote"><AudioLines size={14} /> Settings that are not implemented are disabled and marked for future support.</p>
-      </main>
+      </motion.main>
     </div>
   );
 }

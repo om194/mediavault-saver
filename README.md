@@ -13,6 +13,10 @@ available only when provided by the source. It intentionally accepts links only 
 Instagram, TikTok, X/Twitter, Facebook, Pinterest); arbitrary direct URLs are rejected so the API is not an
 open server-side URL fetcher. Download only media you have the right to save.
 
+The frontend uses Framer Motion for its one-time launch intro, page transitions, and focused interaction
+feedback. It honors the device's reduced-motion preference; download progress remains based on received bytes,
+with an indeterminate indicator when the server does not provide a known total.
+
 Production frontend builds use `NEXT_PUBLIC_API_URL` when set. If it is unset, they use the deployed
 `mediavault-api-k5u8.onrender.com` backend; development builds default to `http://127.0.0.1:8000`.
 Set `NEXT_PUBLIC_API_URL` in Vercel and rebuild after changing it, since static exports bake the value into

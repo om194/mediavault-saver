@@ -1,9 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, MotionConfig } from "framer-motion";
 import { AlertCircle, Check, CircleHelp, Download, FileAudio2, FileVideo2, X } from "lucide-react";
 import { apiFetch, downloadMedia, responseError } from "@/app/lib/api";
+import usePrefersReducedMotion from "@/app/lib/usePrefersReducedMotion";
+import AppSplash from "@/app/components/AppSplash";
+import AnimatedNumber from "@/app/components/AnimatedNumber";
 import BottomNav from "@/app/components/BottomNav";
 import DownloadPage from "@/app/components/DownloadPage";
 import DownloadsPage from "@/app/components/DownloadsPage";
@@ -16,6 +19,7 @@ import Navbar from "@/app/components/Navbar";
 import ProfilePage from "@/app/components/ProfilePage";
 import PremiumPage from "@/app/components/PremiumPage";
 import SettingsPage from "@/app/components/SettingsPage";
+import Toast, { type ToastType } from "@/app/components/Toast";
 import type { HistoryItem, MediaInfo, MediaMode } from "@/app/types";
 
 const HISTORY_KEY = "snapsave-history-v1";
@@ -45,15 +49,16 @@ export default function Home() {
   const [downloadSpeed, setDownloadSpeed] = useState("");
   const [downloadEta, setDownloadEta] = useState("");
   const [downloading, setDownloading] = useState(false);
-  const [toastMessage, setToastMessage] = useState("");
-  const [toastType, setToastType] = useState<"success" | "error">("success");
-  const [activeTab, setActiveTab] = useState("download");
+  const [toast, setToast] = useState<{ id: number; message: string; type: ToastType } | null>(null);
+  const [activeTab, setActiveTab] = useState("home");
   const [libraryTab, setLibraryTab] = useState<"history" | "favorites">("history");
   const [fetchError, setFetchError] = useState("");
   const [downloadStage, setDownloadStage] = useState<DownloadStage>("idle");
   const [downloadError, setDownloadError] = useState("");
+  const [splashVisible, setSplashVisible] = useState(true);
   const downloadController = useRef<AbortController | null>(null);
-  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const toastId = useRef(0);
+  const prefersReducedMotion = usePrefersReducedMotion();
 
   useEffect(() => {
     try {
@@ -86,9 +91,16 @@ export default function Home() {
     }
   }, []);
 
+  useEffect(() => {
+    const timer = window.setTimeout(
+      () => setSplashVisible(false),
+      prefersReducedMotion ? 100 : 1450,
+    );
+    return () => window.clearTimeout(timer);
+  }, [prefersReducedMotion]);
+
   useEffect(() => () => {
     downloadController.current?.abort();
-    if (toastTimer.current) clearTimeout(toastTimer.current);
   }, []);
 
   useEffect(() => {
@@ -102,12 +114,10 @@ export default function Home() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  const notify = useCallback((message: string, type: "success" | "error" = "success") => {
-    setToastMessage(message);
-    setToastType(type);
-    if (toastTimer.current) clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToastMessage(""), 3400);
+  const notify = useCallback((message: string, type: ToastType = "success") => {
+    setToast({ id: ++toastId.current, message, type });
   }, []);
+  const dismissToast = useCallback(() => setToast(null), []);
 
   async function fetchMedia(urls: string[]) {
     if (!urls.length) {
@@ -348,7 +358,18 @@ export default function Home() {
   }
 
   return (
-    <main className="app-shell">
+    <MotionConfig reducedMotion={prefersReducedMotion ? "always" : "never"}>
+      <>
+      <main className="app-shell">
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.div
+          key={activeTab}
+          className="route-transition"
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -4 }}
+          transition={{ duration: 0.22, ease: "easeOut" }}
+        >
       {activeTab === "download" ? (
         <DownloadPage
           url={downloadUrl}
@@ -410,8 +431,8 @@ export default function Home() {
           onHistory={() => openLibrary("history")}
           onFavorites={() => openLibrary("favorites")}
           onSettings={() => navigate("settings")}
-          onHelp={() => notify("Help and support are coming soon.")}
-          onAbout={() => notify("SnapSave version 1.0.0")}
+          onHelp={() => notify("Help and support are coming soon.", "info")}
+          onAbout={() => notify("SnapSave version 1.0.0", "info")}
           onPremium={() => navigate("premium")}
         />
       ) : activeTab === "settings" ? (
@@ -419,13 +440,13 @@ export default function Home() {
           history={history}
           onBack={() => navigate("profile")}
           onClearHistory={clearHistory}
-          onHelp={() => notify("Help and support are coming soon.")}
-          onAbout={() => notify("SnapSave version 1.0.0")}
+          onHelp={() => notify("Help and support are coming soon.", "info")}
+          onAbout={() => notify("SnapSave version 1.0.0", "info")}
         />
       ) : activeTab === "premium" ? (
         <PremiumPage
           onBack={() => navigate("profile")}
-          onUpgrade={() => notify("Pro subscriptions and payment are not available yet. No payment has been started.")}
+          onUpgrade={() => notify("Pro subscriptions and payment are not available yet. No payment has been started.", "info")}
         />
       ) : (
         <>
@@ -449,10 +470,10 @@ export default function Home() {
             </div>
 
         {loading && (
-          <div className="skeleton-card" aria-label="Loading media preview">
+          <motion.div className="skeleton-card" aria-label="Loading media preview" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
             <div className="skeleton-image shimmer" />
             <div className="skeleton-lines"><i className="shimmer" /><i className="shimmer" /><i className="shimmer" /></div>
-          </div>
+          </motion.div>
         )}
 
         <AnimatePresence>
@@ -490,9 +511,15 @@ export default function Home() {
 
         {downloading && (
           <motion.section className="progress-card" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} aria-live="polite">
-            <div className="progress-head"><span className="progress-icon"><Download size={16} /></span><span><strong>Saving to your library</strong><small>Streaming from the media server…</small></span><strong className="progress-percent">{progress === null ? "…" : `${progress}%`}</strong></div>
-            <div className="progress-track"><motion.i animate={{ width: `${progress ?? 35}%` }} transition={{ duration: 0.2 }} /></div>
-            <div className="progress-foot"><span>{downloadSpeed || "Receiving media"}{downloadEta ? ` · ${downloadEta}` : ""}</span><button onClick={() => downloadController.current?.abort()}>Cancel</button></div>
+            <div className="progress-head"><span className="progress-icon"><Download size={16} /></span><span><strong>Saving to your library</strong><small>Streaming from the media server…</small></span><strong className="progress-percent">{progress === null ? "…" : <><AnimatedNumber value={progress} />%</>}</strong></div>
+            <div className={`progress-track ${progress === null ? "indeterminate" : ""}`}>
+              <motion.i
+                initial={false}
+                animate={progress === null ? { x: ["-100%", "360%"] } : { width: `${progress}%`, x: 0 }}
+                transition={progress === null ? { duration: 1.2, repeat: Infinity, ease: "easeInOut" } : { duration: 0.24, ease: "linear" }}
+              />
+            </div>
+            <div className="progress-foot"><motion.span key={`${downloadSpeed}-${downloadEta}`} initial={{ opacity: 0.75 }} animate={{ opacity: 1 }} transition={{ duration: 0.14 }}>{downloadSpeed || "Receiving media"}{downloadEta ? ` · ${downloadEta}` : ""}</motion.span><button onClick={() => downloadController.current?.abort()}>Cancel</button></div>
           </motion.section>
         )}
 
@@ -503,20 +530,21 @@ export default function Home() {
           </div>
         </>
       )}
+        </motion.div>
+      </AnimatePresence>
 
       <BottomNav active={activeTab === "settings" ? "profile" : activeTab === "downloads" ? "download" : activeTab} onNavigate={navigate} saves={history.length} />
       <HistoryDrawer open={historyOpen} items={history} onClose={() => setHistoryOpen(false)} onClear={clearHistory} onPlay={setPlayerItem} />
       <MiniPlayerModal item={playerItem} onClose={() => setPlayerItem(null)} />
 
       <AnimatePresence>
-        {toastMessage && (
-          <motion.div className={`toast ${toastType}`} role="status" initial={{ opacity: 0, y: 14, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 8 }}>
-            <span>{toastType === "success" ? <Check size={15} /> : <AlertCircle size={15} />}</span>
-            <p>{toastMessage}</p>
-            <button onClick={() => setToastMessage("")} aria-label="Dismiss notification"><X size={14} /></button>
-          </motion.div>
-        )}
+        {toast && <Toast key={toast.id} message={toast.message} type={toast.type} onDismiss={dismissToast} />}
       </AnimatePresence>
-    </main>
+      </main>
+      <AnimatePresence>
+        {splashVisible && <AppSplash reducedMotion={Boolean(prefersReducedMotion)} />}
+      </AnimatePresence>
+      </>
+    </MotionConfig>
   );
 }

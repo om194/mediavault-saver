@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import { AlertCircle, ArrowDown, ArrowRight, Check, Clipboard, Link2, ListVideo, LoaderCircle } from "lucide-react";
 
 type Props = {
@@ -61,7 +62,7 @@ export default function LinkInputCard({ initialUrl, mode, loading, onModeChange,
   }
 
   return (
-    <section className="input-card">
+    <motion.section className="input-card" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, delay: 0.12, ease: "easeOut" }}>
       <div className="paste-card-heading">
         <div className="paste-card-title"><span><Link2 size={18} /></span><strong>Paste Link</strong></div>
         <div className="paste-card-supported"><span className="privacy-dot" /> YouTube, Instagram, TikTok &amp; more</div>
@@ -76,7 +77,7 @@ export default function LinkInputCard({ initialUrl, mode, loading, onModeChange,
       </div>
 
       <form onSubmit={submit}>
-        <label className={`link-field ${mode ? "multi-field" : ""}`}>
+        <motion.label className={`link-field ${mode ? "multi-field" : ""}`} initial={{ opacity: 0, scale: 0.99 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.22, delay: 0.08 }}>
           <span className="link-field-icon"><Link2 size={18} /></span>
           {mode ? (
             <textarea
@@ -98,19 +99,23 @@ export default function LinkInputCard({ initialUrl, mode, loading, onModeChange,
               maxLength={2048}
             />
           )}
-          <button className="paste-button" type="button" onClick={pasteLink}><Clipboard size={14} /> Paste</button>
-        </label>
-        {detectedPlatform && <span className="detected-platform"><span />{detectedPlatform} link detected</span>}
-        {pasteMessage && <p className={`paste-feedback ${pasteError ? "error" : ""}`}>{pasteError ? <AlertCircle size={13} /> : <Check size={13} />}{pasteMessage}</p>}
-        <button className="fetch-button" type="submit" disabled={loading || !value.trim()}>
+          <motion.button className="paste-button" type="button" onClick={pasteLink} whileTap={{ scale: 0.97 }}><Clipboard size={14} /> Paste</motion.button>
+        </motion.label>
+        <AnimatePresence mode="wait" initial={false}>
+          {detectedPlatform && <motion.span key={detectedPlatform} className="detected-platform" initial={{ opacity: 0, x: 8 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -5 }} transition={{ duration: 0.16 }}><span />{detectedPlatform} link detected</motion.span>}
+        </AnimatePresence>
+        <AnimatePresence mode="wait" initial={false}>
+          {pasteMessage && <motion.p key={pasteMessage} className={`paste-feedback ${pasteError ? "error" : ""}`} initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.16 }}>{pasteError ? <AlertCircle size={13} /> : <Check size={13} />}{pasteMessage}</motion.p>}
+        </AnimatePresence>
+        <motion.button className="fetch-button" type="submit" disabled={loading || !value.trim()} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2, delay: 0.14 }} whileTap={{ scale: 0.98 }}>
           {loading ? <><LoaderCircle className="spin" size={17} /> Finding your media…</> : <>Fetch media <ArrowRight size={17} /></>}
-        </button>
+        </motion.button>
       </form>
 
       <div className="input-footer">
         <span><span className="privacy-dot" /> Links stay yours. Always.</span>
         <span><ArrowDown size={13} /> Paste from anywhere</span>
       </div>
-    </section>
+    </motion.section>
   );
 }

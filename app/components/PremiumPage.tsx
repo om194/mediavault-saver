@@ -1,5 +1,6 @@
 "use client";
 
+import { motion } from "framer-motion";
 import {
   ArrowDownToLine,
   AudioLines,
@@ -71,36 +72,36 @@ export default function PremiumPage({ onBack, onUpgrade }: Props) {
       </header>
 
       <main className="premium-content">
-        <section className="premium-hero">
-          <div className="premium-crown-orbit" aria-hidden="true">
+        <motion.section className="premium-hero" initial="hidden" animate="show" variants={{ hidden: {}, show: { transition: { staggerChildren: 0.08 } } }}>
+          <motion.div className="premium-crown-orbit" aria-hidden="true" variants={{ hidden: { opacity: 0, scale: 0.82 }, show: { opacity: 1, scale: 1, transition: { duration: 0.32 } } }}>
             <span className="premium-crown-halo" />
             <Crown size={67} strokeWidth={1.5} />
             <Sparkles className="premium-spark premium-spark-one" size={17} />
             <Sparkles className="premium-spark premium-spark-two" size={13} />
-          </div>
+          </motion.div>
           <span className="premium-kicker"><Sparkles size={14} /> A NEW WAY TO SAVE</span>
-          <h1>Unlock <span>SnapSave Pro</span></h1>
-          <p>Discover a more considered way to save your favorite moments. Explore SnapSave’s current tools while Pro plans are being prepared.</p>
+          <motion.h1 variants={{ hidden: { opacity: 0, y: 8 }, show: { opacity: 1, y: 0, transition: { duration: 0.24 } } }}>Unlock <span>SnapSave Pro</span></motion.h1>
+          <motion.p variants={{ hidden: { opacity: 0, y: 6 }, show: { opacity: 1, y: 0, transition: { duration: 0.22 } } }}>Discover a more considered way to save your favorite moments. Explore SnapSave’s current tools while Pro plans are being prepared.</motion.p>
           <div className="premium-hero-note"><Check size={14} /> No subscription is active or required to use current features</div>
-        </section>
+        </motion.section>
 
         <section className="premium-benefits" aria-labelledby="premium-benefits-title">
           <div className="premium-section-title">
             <span className="premium-section-icon"><Film size={18} /></span>
             <div><h2 id="premium-benefits-title">Made for your media</h2><p>Real tools currently available in SnapSave</p></div>
           </div>
-          <div className="premium-feature-grid">
+          <motion.div className="premium-feature-grid" initial="hidden" animate="show" variants={{ hidden: {}, show: { transition: { staggerChildren: 0.055 } } }}>
             {features.map(({ title, description, Icon, status }) => (
-              <article className={`premium-feature-card ${status !== "Available now" ? "future" : ""}`} key={title}>
+              <motion.article className={`premium-feature-card ${status !== "Available now" ? "future" : ""}`} key={title} variants={{ hidden: { opacity: 0, y: 8 }, show: { opacity: 1, y: 0, transition: { duration: 0.2 } } }}>
                 <span className="premium-feature-icon"><Icon size={21} /></span>
                 <span className="premium-feature-copy"><strong>{title}</strong><small>{description}</small></span>
                 <span className="premium-feature-status">{status}</span>
-              </article>
+              </motion.article>
             ))}
-          </div>
+          </motion.div>
         </section>
 
-        <section className="premium-plan-card" aria-labelledby="premium-plan-title">
+        <motion.section className="premium-plan-card" aria-labelledby="premium-plan-title" initial={{ opacity: 0, y: 12, scale: 0.99 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 0.28, delay: 0.14, ease: "easeOut" }}>
           <div className="premium-plan-glow" aria-hidden="true" />
           <div className="premium-plan-top">
             <span className="premium-plan-icon"><Crown size={26} fill="currentColor" /></span>
@@ -113,16 +114,16 @@ export default function PremiumPage({ onBack, onUpgrade }: Props) {
             <span>Pricing and billing period not announced</span>
           </div>
           <div className="premium-plan-divider" />
-          <ul className="premium-plan-details">
-            <li><Check size={15} /> Current download tools remain available</li>
-            <li><Check size={15} /> Choose source-provided formats and quality</li>
-            <li><Check size={15} /> No payment is collected in this app</li>
-          </ul>
-          <button type="button" className="premium-upgrade-button" onClick={onUpgrade}>
+          <motion.ul className="premium-plan-details" initial="hidden" animate="show" variants={{ hidden: {}, show: { transition: { staggerChildren: 0.07 } } }}>
+            {["Current download tools remain available", "Choose source-provided formats and quality", "No payment is collected in this app"].map((item) => (
+              <motion.li key={item} variants={{ hidden: { opacity: 0, x: -5 }, show: { opacity: 1, x: 0, transition: { duration: 0.18 } } }}><Check size={15} /> {item}</motion.li>
+            ))}
+          </motion.ul>
+          <motion.button type="button" className="premium-upgrade-button" onClick={onUpgrade} whileHover={{ scale: 1.015 }} whileTap={{ scale: 0.975 }}>
             <Crown size={19} /> Upgrade to Pro <Sparkles size={15} />
-          </button>
+          </motion.button>
           <p className="premium-payment-note">Payment integration is not configured. This button will not start a subscription.</p>
-        </section>
+        </motion.section>
 
         <footer className="premium-footer"><span><Check size={13} /> Clear, honest plan details</span><span>SnapSave · Membership preview</span></footer>
       </main>

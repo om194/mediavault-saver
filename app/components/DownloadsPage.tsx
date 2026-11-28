@@ -82,7 +82,7 @@ export default function DownloadsPage({ initialTab, items, favorites, onDownload
 
         <div className="downloads-list" role="tabpanel">
           <AnimatePresence mode="popLayout" initial={false}>
-            {visibleItems.length ? visibleItems.map((item) => {
+            {visibleItems.length ? visibleItems.map((item, index) => {
               const isFavorite = favorites.includes(item.id);
               const isMenuOpen = openMenu === item.id;
               return (
@@ -90,10 +90,10 @@ export default function DownloadsPage({ initialTab, items, favorites, onDownload
                   className="download-history-card"
                   key={item.id}
                   layout
-                  initial={{ opacity: 0, y: 12 }}
+                  initial={{ opacity: 0, y: 12, scale: 0.985 }}
                   animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, height: 0, marginBottom: 0, y: -8 }}
-                  transition={{ duration: 0.22, ease: "easeOut" }}
+                  exit={{ opacity: 0, height: 0, marginBottom: 0, x: 30, transition: { duration: 0.2, ease: "easeOut" } }}
+                  transition={{ duration: 0.22, delay: index * 0.06, ease: "easeOut" }}
                 >
                   <button type="button" className="download-history-thumb" onClick={() => onPlay(item)} aria-label={`Open ${item.title}`}>
                     {item.thumbnail ? <img src={item.thumbnail} alt="" /> : <span className="download-history-placeholder">{item.format === "MP3" ? <FileAudio2 size={25} /> : <FileVideo2 size={25} />}</span>}
@@ -129,8 +129,8 @@ export default function DownloadsPage({ initialTab, items, favorites, onDownload
                 </motion.article>
               );
             }) : (
-              <motion.section className="downloads-empty" key={`${tab}-empty`} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}>
-                <span className="downloads-empty-icon">{tab === "favorites" ? <Heart size={30} /> : <ArrowDownToLine size={32} />}</span>
+              <motion.section className="downloads-empty" key={`${tab}-empty`} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.22 }}>
+                <motion.span className="downloads-empty-icon" animate={{ y: [0, -3, 0] }} transition={{ duration: 2, repeat: Infinity, repeatDelay: 1, ease: "easeInOut" }}>{tab === "favorites" ? <Heart size={30} /> : <ArrowDownToLine size={32} />}</motion.span>
                 <h2>{tab === "favorites" ? "No favorites yet" : "Your downloads will appear here"}</h2>
                 <p>{tab === "favorites" ? "Save items from your history with the more options menu." : "Download a video or audio file and it will be saved here on this device."}</p>
                 <button type="button" onClick={onDownload}><Download size={16} /> Start a download</button>

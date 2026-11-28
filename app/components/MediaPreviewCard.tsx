@@ -88,7 +88,9 @@ export default function MediaPreviewCard({
 
       <TrimSelector start={trimStart} end={trimEnd} onChange={onTrimChange} />
       <div className="download-action-row"><span><AudioLines size={14} /> Est. file size <strong>{selectedFormat ? sizeLabel(selectedFormat.filesize) : "Unavailable"}</strong></span></div>
-      <button className="save-button" onClick={onDownload} disabled={!selectedFormat || selected.length === 0}><Download size={17} /> Save to my library <span>→</span></button>
+      <motion.button className="save-button" onClick={onDownload} disabled={!selectedFormat || selected.length === 0} whileHover={selectedFormat && selected.length ? { scale: 1.015 } : undefined} whileTap={selectedFormat && selected.length ? { scale: 0.975 } : undefined}>
+        <Download size={17} /> Save to my library <span>→</span>
+      </motion.button>
       <p className="demo-caption">Save media you have permission to download.</p>
     </motion.section>
   );
