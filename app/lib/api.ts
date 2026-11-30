@@ -42,6 +42,46 @@ export async function responseError(response: Response): Promise<Error> {
 
 export type DownloadProgress = (percent: number | null, loaded: number, total: number | null) => void;
 
+export async function fetchAudioBlob(url: string, formatId = "bestaudio_320", signal?: AbortSignal): Promise<Blob> {
+  const response = await apiFetch("/api/download", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ url, format_id: formatId, audio_only: true }),
+    signal,
+  });
+  if (!response.ok) throw await responseError(response);
+
+  const contentLength = Number(response.headers.get("Content-Length"));
+  if (Number.isFinite(contentLength) && contentLength > MAX_BROWSER_DOWNLOAD_BYTES) {
+    await response.body?.cancel();
+    throw new Error("This audio file is too large to cache in this browser. Re-download it on a device with more storage.");
+  }
+  if (!response.body) throw new Error("The server returned an empty audio file.");
+
+  const reader = response.body.getReader();
+  const chunks: ArrayBuffer[] = [];
+  let loaded = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      loaded += value.byteLength;
+      if (loaded > MAX_BROWSER_DOWNLOAD_BYTES) {
+        throw new Error("This audio file is too large to cache in this browser. Re-download it on a device with more storage.");
+      }
+      const copy = new Uint8Array(value.byteLength);
+      copy.set(value);
+      chunks.push(copy.buffer);
+    }
+  } catch (error) {
+    await reader.cancel().catch(() => undefined);
+    throw error;
+  }
+  if (!loaded) throw new Error("The server returned an empty audio file.");
+  return new Blob(chunks, { type: response.headers.get("Content-Type") || "audio/mpeg" });
+}
+
 function decodeFilename(contentDisposition: string | null): string {
   const encoded = contentDisposition?.match(/filename\*=UTF-8''([^;]+)/i)?.[1];
   const plain = contentDisposition?.match(/filename="?([^";]+)"?/i)?.[1];
@@ -69,7 +109,7 @@ export async function downloadMedia(
   body: { url: string; format_id: string; audio_only: boolean; video_only?: boolean; start_time?: string; end_time?: string },
   signal: AbortSignal,
   onProgress: DownloadProgress,
-): Promise<{ filename: string; bytes: number; localUri?: string }> {
+): Promise<{ filename: string; bytes: number; localUri?: string; audioBlob?: Blob }> {
   const response = await apiFetch("/api/download", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -87,7 +127,7 @@ export async function downloadMedia(
     await response.body.cancel();
     throw new Error("This file is too large for a browser download. Use the Android app to save it.");
   }
-  const storagePath = `SnapSave/${Date.now()}-${filename}`;
+  const storagePath = `Downvdo/${Date.now()}-${filename}`;
   const reader = response.body.getReader();
   const chunks: ArrayBuffer[] = [];
   let nativeChunks: Uint8Array[] = [];
@@ -145,6 +185,7 @@ export async function downloadMedia(
 
   if (loaded === 0) throw new Error("The server returned an empty download.");
   let localUri: string | undefined;
+  let audioBlob: Blob | undefined;
   if (!native) {
     const blob = new Blob(chunks, { type: response.headers.get("Content-Type") || "application/octet-stream" });
     const objectUrl = URL.createObjectURL(blob);
@@ -155,9 +196,10 @@ export async function downloadMedia(
     anchor.click();
     anchor.remove();
     window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
+    if (body.audio_only) audioBlob = blob;
   } else {
     localUri = (await Filesystem.getUri({ path: storagePath, directory: Directory.Documents })).uri;
   }
   onProgress(100, loaded, total);
-  return { filename, bytes: loaded, localUri };
+  return { filename, bytes: loaded, localUri, audioBlob };
 }

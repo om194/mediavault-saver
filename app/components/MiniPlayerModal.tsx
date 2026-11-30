@@ -20,7 +20,6 @@ export default function MiniPlayerModal({ item, onClose }: Props) {
               {mediaUrl && item.format === "MP4" && <video className="saved-video" src={mediaUrl} poster={item.thumbnail} controls playsInline />}
               <span className="player-duration">{item.duration}</span>
             </div>
-            {mediaUrl && item.format === "MP3" && <audio className="saved-audio" src={mediaUrl} controls />}
             <div className="player-details"><div><span className="source-badge">{item.platform}</span><h2>{item.title}</h2><p>{item.creator} · {item.quality} {item.format}</p></div><button className="volume-button" aria-label="Volume"><Volume2 size={17} /></button></div>
             <div className="player-timeline"><span /><i /></div>
             <div className="player-disclaimer">{mediaUrl ? "Saved on this device." : "This file was downloaded by your browser; open it from your device downloads."}</div>

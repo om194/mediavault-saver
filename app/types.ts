@@ -22,6 +22,8 @@ export type MediaInfo = {
   url: string;
   platform: Platform;
   title: string;
+  description?: string;
+  tags?: string[];
   creator: string;
   duration: string;
   duration_seconds: number | null;
@@ -44,4 +46,6 @@ export type HistoryItem = {
   duration: string;
   bytes?: number;
   localUri?: string;
+  sourceUrl?: string;
+  audioFormatId?: string;
 };

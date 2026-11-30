@@ -64,9 +64,9 @@ export default function PremiumPage({ onBack, onUpgrade }: Props) {
   return (
     <div className="premium-page">
       <header className="premium-topbar">
-        <a className="premium-brand" href="/" aria-label="SnapSave home">
+        <a className="premium-brand" href="/" aria-label="Downvdo home">
           <span className="premium-brand-mark"><ArrowDownToLine size={23} strokeWidth={2.5} /></span>
-          <span><strong>Snap<span>Save</span></strong><small>Download · Save · Share</small></span>
+          <span><strong>Down<span>vdo</span></strong><small>Download · Save · Share</small></span>
         </a>
         <button type="button" className="premium-back" onClick={onBack}><ChevronLeft size={16} /> Back</button>
       </header>
@@ -80,15 +80,15 @@ export default function PremiumPage({ onBack, onUpgrade }: Props) {
             <Sparkles className="premium-spark premium-spark-two" size={13} />
           </motion.div>
           <span className="premium-kicker"><Sparkles size={14} /> A NEW WAY TO SAVE</span>
-          <motion.h1 variants={{ hidden: { opacity: 0, y: 8 }, show: { opacity: 1, y: 0, transition: { duration: 0.24 } } }}>Unlock <span>SnapSave Pro</span></motion.h1>
-          <motion.p variants={{ hidden: { opacity: 0, y: 6 }, show: { opacity: 1, y: 0, transition: { duration: 0.22 } } }}>Discover a more considered way to save your favorite moments. Explore SnapSave’s current tools while Pro plans are being prepared.</motion.p>
+          <motion.h1 variants={{ hidden: { opacity: 0, y: 8 }, show: { opacity: 1, y: 0, transition: { duration: 0.24 } } }}>Unlock <span>Downvdo Pro</span></motion.h1>
+          <motion.p variants={{ hidden: { opacity: 0, y: 6 }, show: { opacity: 1, y: 0, transition: { duration: 0.22 } } }}>Discover a more considered way to save your favorite moments. Explore Downvdo’s current tools while Pro plans are being prepared.</motion.p>
           <div className="premium-hero-note"><Check size={14} /> No subscription is active or required to use current features</div>
         </motion.section>
 
         <section className="premium-benefits" aria-labelledby="premium-benefits-title">
           <div className="premium-section-title">
             <span className="premium-section-icon"><Film size={18} /></span>
-            <div><h2 id="premium-benefits-title">Made for your media</h2><p>Real tools currently available in SnapSave</p></div>
+            <div><h2 id="premium-benefits-title">Made for your media</h2><p>Real tools currently available in Downvdo</p></div>
           </div>
           <motion.div className="premium-feature-grid" initial="hidden" animate="show" variants={{ hidden: {}, show: { transition: { staggerChildren: 0.055 } } }}>
             {features.map(({ title, description, Icon, status }) => (
@@ -107,7 +107,7 @@ export default function PremiumPage({ onBack, onUpgrade }: Props) {
             <span className="premium-plan-icon"><Crown size={26} fill="currentColor" /></span>
             <span className="premium-plan-label">THE MEMBERSHIP PREVIEW</span>
           </div>
-          <h2 id="premium-plan-title">SnapSave Pro</h2>
+          <h2 id="premium-plan-title">Downvdo Pro</h2>
           <p className="premium-plan-description">A premium plan is in the works. Subscription features and availability have not been announced.</p>
           <div className="premium-price">
             <strong>Coming soon</strong>
@@ -125,7 +125,7 @@ export default function PremiumPage({ onBack, onUpgrade }: Props) {
           <p className="premium-payment-note">Payment integration is not configured. This button will not start a subscription.</p>
         </motion.section>
 
-        <footer className="premium-footer"><span><Check size={13} /> Clear, honest plan details</span><span>SnapSave · Membership preview</span></footer>
+        <footer className="premium-footer"><span><Check size={13} /> Clear, honest plan details</span><span>Downvdo · Membership preview</span></footer>
       </main>
     </div>
   );

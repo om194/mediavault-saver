@@ -1,10 +1,10 @@
-# SnapSave and YouTube Downloader
+# Downvdo and YouTube Downloader
 
-The primary app is SnapSave: a mobile-first Next.js web app backed by the FastAPI service described below.
+The primary app is Downvdo: a mobile-first Next.js web app backed by the FastAPI service described below.
 This repository also contains a separate legacy local Flask app and Windows desktop EXE under `ytdl_app/`.
 The two apps have different APIs and are maintained independently.
 
-## SnapSave web app and FastAPI backend
+## Downvdo web app and FastAPI backend
 
 The mobile-first Next.js app is in the project root and the separate FastAPI/yt-dlp service is in `backend/`.
 The backend fetches metadata and playlist entries, provides source-based MP4 video, video-only, and MP3 options,
@@ -15,7 +15,9 @@ open server-side URL fetcher. Download only media you have the right to save.
 
 The frontend uses Framer Motion for its one-time launch intro, page transitions, and focused interaction
 feedback. It honors the device's reduced-motion preference; download progress remains based on received bytes,
-with an indeterminate indicator when the server does not provide a known total.
+with an indeterminate indicator when the server does not provide a known total. Downloaded MP3 files are
+cached as blobs in IndexedDB for persistent mini-player playback; older history entries are fetched from
+their saved source link on first play when one is available.
 
 Production frontend builds use `NEXT_PUBLIC_API_URL` when set. If it is unset, they use the deployed
 `mediavault-api-k5u8.onrender.com` backend; development builds default to `http://127.0.0.1:8000`.
@@ -54,8 +56,8 @@ image and does not need a local `YTDL_FFMPEG` setting.
 The backend can also run in Docker:
 
 ```powershell
-docker build -f backend\Dockerfile -t snapsave-api .
-docker run --rm -p 8000:8000 snapsave-api
+docker build -f backend\Dockerfile -t downvdo-api .
+docker run --rm -p 8000:8000 downvdo-api
 ```
 
 The backend image includes FFmpeg, yt-dlp's default extras (including its YouTube EJS components), and the Deno runtime used for YouTube JavaScript challenges. It binds to `0.0.0.0` and uses the hosting provider's `PORT` value, falling back to port 8000 for local Docker runs.
@@ -67,7 +69,7 @@ service. After deployment, verify `https://YOUR-SERVICE.onrender.com/health` rep
 
 ## Capacitor Android APK
 
-Capacitor is configured in `capacitor.config.ts` with app id `com.mediavault.saver`, app name `SnapSave`,
+Capacitor is configured in `capacitor.config.ts` with app id `com.mediavault.saver`, app name `Downvdo`,
 and `webDir: "out"`. Install Android Studio and the Android SDK first. For an emulator, set the API URL to
 `http://10.0.2.2:8000` (the debug manifest permits local HTTP); for a device or production build, use a
 reachable HTTPS backend URL. The URL is baked
@@ -103,7 +105,7 @@ Set-Location android
 
 To open the native project in Android Studio, run `npx cap open android` from the project root. Configure a
 release signing key in the generated Android Gradle project before distributing a release APK or uploading to
-Google Play. Native downloads are written under `Documents/SnapSave`; browser downloads use a streamed
+Google Play. Native downloads are written under `Documents/Downvdo`; browser downloads use a streamed
 Blob URL.
 
 ## Screenshots

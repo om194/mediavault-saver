@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, MotionConfig } from "framer-motion";
 import { AlertCircle, Check, CircleHelp, Download, FileAudio2, FileVideo2, X } from "lucide-react";
 import { apiFetch, downloadMedia, responseError } from "@/app/lib/api";
+import { deleteAudioBlob, saveAudioBlob } from "@/app/lib/audioStorage";
 import usePrefersReducedMotion from "@/app/lib/usePrefersReducedMotion";
 import AppSplash from "@/app/components/AppSplash";
 import AnimatedNumber from "@/app/components/AnimatedNumber";
@@ -18,13 +19,24 @@ import MiniPlayerModal from "@/app/components/MiniPlayerModal";
 import Navbar from "@/app/components/Navbar";
 import ProfilePage from "@/app/components/ProfilePage";
 import PremiumPage from "@/app/components/PremiumPage";
+import PrivateVaultPage from "@/app/components/PrivateVaultPage";
 import SettingsPage from "@/app/components/SettingsPage";
 import Toast, { type ToastType } from "@/app/components/Toast";
+import { useAudioPlayer } from "@/app/components/AudioPlayerProvider";
 import type { HistoryItem, MediaInfo, MediaMode } from "@/app/types";
 
 const HISTORY_KEY = "snapsave-history-v1";
 const FAVORITES_KEY = "snapsave-favorites-v1";
+const VAULT_ITEMS_KEY = "snapsave-vault-items-v1";
 type DownloadStage = "idle" | "preparing" | "downloading" | "processing" | "completed" | "error";
+
+function persistHistory(items: HistoryItem[]) {
+  localStorage.setItem(HISTORY_KEY, JSON.stringify(items.map((item) => {
+    const savedItem = { ...item };
+    Reflect.deleteProperty(savedItem, "playbackUrl");
+    return savedItem;
+  })));
+}
 
 export default function Home() {
   const [sharedUrl, setSharedUrl] = useState("");
@@ -43,6 +55,7 @@ export default function Home() {
   const [trimEnd, setTrimEnd] = useState("00:45");
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [favorites, setFavorites] = useState<string[]>([]);
+  const [vaultIds, setVaultIds] = useState<string[]>([]);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [playerItem, setPlayerItem] = useState<HistoryItem | null>(null);
   const [progress, setProgress] = useState<number | null>(0);
@@ -59,11 +72,30 @@ export default function Home() {
   const downloadController = useRef<AbortController | null>(null);
   const toastId = useRef(0);
   const prefersReducedMotion = usePrefersReducedMotion();
+  const { playAudio } = useAudioPlayer();
+  const libraryHistory = history.filter((item) => !vaultIds.includes(item.id));
+  const vaultItems = history.filter((item) => vaultIds.includes(item.id));
 
   useEffect(() => {
     try {
       const saved = localStorage.getItem(HISTORY_KEY);
-      if (saved) setHistory(JSON.parse(saved) as HistoryItem[]);
+      if (saved) {
+        const parsed = JSON.parse(saved) as Array<HistoryItem & { url?: string; originalUrl?: string; playbackUrl?: string }>;
+        const migrated = parsed.map((item) => ({
+          ...item,
+          ...(!item.sourceUrl && (item.url || item.originalUrl)
+            ? { sourceUrl: item.url || item.originalUrl }
+            : {}),
+        }));
+        setHistory(migrated);
+        if (parsed.some((item) => "playbackUrl" in item || item.url || item.originalUrl)) {
+          try {
+            persistHistory(migrated);
+          } catch {
+            notify("Your history loaded, but temporary playback links could not be removed from local storage.", "error");
+          }
+        }
+      }
     } catch {
       localStorage.removeItem(HISTORY_KEY);
     }
@@ -79,6 +111,18 @@ export default function Home() {
       }
     } catch {
       localStorage.removeItem(FAVORITES_KEY);
+    }
+    try {
+      const savedVaultIds = localStorage.getItem(VAULT_ITEMS_KEY);
+      if (savedVaultIds) {
+        const parsedIds: unknown = JSON.parse(savedVaultIds);
+        if (!Array.isArray(parsedIds) || !parsedIds.every((id): id is string => typeof id === "string")) {
+          throw new Error("Invalid Vault item list");
+        }
+        setVaultIds(parsedIds);
+      }
+    } catch {
+      localStorage.removeItem(VAULT_ITEMS_KEY);
     }
 
     const params = new URLSearchParams(window.location.search);
@@ -194,6 +238,7 @@ export default function Home() {
           ?? itemFormats[0];
         if (!chosen) throw new Error(`No ${format} format is available for “${item.title}”.`);
 
+        const id = crypto.randomUUID();
         const downloadedFile = await downloadMedia({
           url: item.url,
           format_id: chosen.format_id,
@@ -215,7 +260,7 @@ export default function Home() {
           }
         });
         const savedItem: HistoryItem = {
-          id: crypto.randomUUID(),
+          id,
           title: item.title,
           creator: item.creator,
           platform: item.platform,
@@ -226,12 +271,21 @@ export default function Home() {
           createdAt: new Date().toISOString(),
           duration: item.duration,
           bytes: downloadedFile.bytes,
+          sourceUrl: item.url,
           ...(downloadedFile.localUri ? { localUri: downloadedFile.localUri } : {}),
+          ...(format === "audio" ? { audioFormatId: chosen.format_id } : {}),
         };
+        if (downloadedFile.audioBlob) {
+          try {
+            await saveAudioBlob(id, downloadedFile.audioBlob);
+          } catch {
+            notify("The audio was downloaded, but could not be cached for offline playback.", "error");
+          }
+        }
         setHistory((previous) => {
           const next = [savedItem, ...previous].slice(0, 40);
           try {
-            localStorage.setItem(HISTORY_KEY, JSON.stringify(next));
+            persistHistory(next);
           } catch {
             notify("The file was saved, but this device could not store your history.", "error");
           }
@@ -304,12 +358,45 @@ export default function Home() {
   }
 
   function clearHistory() {
-    setHistory([]);
-    localStorage.removeItem(HISTORY_KEY);
-    setFavorites([]);
-    localStorage.removeItem(FAVORITES_KEY);
-    setPlayerItem(null);
-    notify("Your saved list has been cleared.");
+    const remaining = history.filter((item) => vaultIds.includes(item.id));
+    const removed = history.filter((item) => !vaultIds.includes(item.id));
+    const remainingFavorites = favorites.filter((id) => vaultIds.includes(id));
+    setHistory(remaining);
+    setFavorites(remainingFavorites);
+    if (playerItem && !vaultIds.includes(playerItem.id)) setPlayerItem(null);
+    void Promise.all(removed.map((item) => deleteAudioBlob(item.id))).catch(() => {
+      notify("Your history was cleared, but some cached audio could not be removed.", "error");
+    });
+    try {
+      persistHistory(remaining);
+      localStorage.setItem(FAVORITES_KEY, JSON.stringify(remainingFavorites));
+      notify("Your history has been cleared. Vault items were kept.");
+    } catch {
+      notify("History was cleared for this session, but the change could not be saved on this device.", "error");
+    }
+  }
+
+  function moveItemToVault(item: HistoryItem) {
+    if (vaultIds.includes(item.id)) return;
+    const nextIds = [...vaultIds, item.id];
+    try {
+      localStorage.setItem(VAULT_ITEMS_KEY, JSON.stringify(nextIds));
+      setVaultIds(nextIds);
+      notify("Moved to your Private Vault.");
+    } catch {
+      notify("This item could not be moved because Vault storage is unavailable.", "error");
+    }
+  }
+
+  function moveItemBackToHistory(item: HistoryItem) {
+    const nextIds = vaultIds.filter((id) => id !== item.id);
+    try {
+      localStorage.setItem(VAULT_ITEMS_KEY, JSON.stringify(nextIds));
+      setVaultIds(nextIds);
+      notify("Moved back to History.");
+    } catch {
+      notify("This item could not be moved back because Vault storage is unavailable.", "error");
+    }
   }
 
   function deleteHistoryItem(item: HistoryItem) {
@@ -319,13 +406,25 @@ export default function Home() {
     setHistory(nextHistory);
     setFavorites(nextFavorites);
     if (playerItem?.id === item.id) setPlayerItem(null);
+    void deleteAudioBlob(item.id).catch(() => {
+      notify("Item removed from history, but its cached audio could not be removed.", "error");
+    });
     try {
-      localStorage.setItem(HISTORY_KEY, JSON.stringify(nextHistory));
+      persistHistory(nextHistory);
       localStorage.setItem(FAVORITES_KEY, JSON.stringify(nextFavorites));
       notify("Item removed from download history.");
     } catch {
       notify("Item removed for this session, but the change could not be saved on this device.", "error");
     }
+  }
+
+  function openHistoryItem(item: HistoryItem) {
+    if (item.format.toUpperCase() === "MP3") {
+      setPlayerItem(null);
+      void playAudio(item);
+      return;
+    }
+    setPlayerItem(item);
   }
 
   function toggleFavorite(item: HistoryItem) {
@@ -409,39 +508,48 @@ export default function Home() {
           onCancel={() => downloadController.current?.abort()}
           onHistory={() => openLibrary("history")}
           onFavorites={() => openLibrary("favorites")}
+          onVault={() => navigate("vault")}
           onSettings={() => navigate("settings")}
           onHint={(message) => notify(message)}
         />
       ) : activeTab === "downloads" ? (
         <DownloadsPage
           initialTab={libraryTab}
-          items={history}
+          items={libraryHistory}
           favorites={favorites}
+          onMoveToVault={moveItemToVault}
           onDownload={() => navigate("download")}
-          onPlay={setPlayerItem}
+          onPlay={openHistoryItem}
           onShare={shareHistoryItem}
           onDelete={deleteHistoryItem}
           onToggleFavorite={toggleFavorite}
         />
+      ) : activeTab === "vault" ? (
+        <PrivateVaultPage
+          items={vaultItems}
+          onDownload={() => navigate("download")}
+          onPlay={openHistoryItem}
+          onMoveBack={moveItemBackToHistory}
+        />
       ) : activeTab === "profile" ? (
         <ProfilePage
-          downloadCount={history.length}
-          historyCount={history.length}
-          favoritesCount={favorites.length}
+          downloadCount={libraryHistory.length}
+          historyCount={libraryHistory.length}
+          favoritesCount={favorites.filter((id) => libraryHistory.some((item) => item.id === id)).length}
           onHistory={() => openLibrary("history")}
           onFavorites={() => openLibrary("favorites")}
           onSettings={() => navigate("settings")}
           onHelp={() => notify("Help and support are coming soon.", "info")}
-          onAbout={() => notify("SnapSave version 1.0.0", "info")}
+          onAbout={() => notify("Downvdo version 1.0.0", "info")}
           onPremium={() => navigate("premium")}
         />
       ) : activeTab === "settings" ? (
         <SettingsPage
-          history={history}
+          history={libraryHistory}
           onBack={() => navigate("profile")}
           onClearHistory={clearHistory}
           onHelp={() => notify("Help and support are coming soon.", "info")}
-          onAbout={() => notify("SnapSave version 1.0.0", "info")}
+          onAbout={() => notify("Downvdo version 1.0.0", "info")}
         />
       ) : activeTab === "premium" ? (
         <PremiumPage
@@ -451,7 +559,7 @@ export default function Home() {
       ) : (
         <>
           <Navbar
-            downloads={history.length}
+            downloads={libraryHistory.length}
             onHistory={() => openLibrary("history")}
             onPremium={() => navigate("premium")}
             onSettings={() => navigate("settings")}
@@ -523,7 +631,7 @@ export default function Home() {
           </motion.section>
         )}
 
-        <HomeShowcase history={history} onPlay={setPlayerItem} onViewAll={() => navigate("downloads")} />
+        <HomeShowcase history={libraryHistory} onPlay={openHistoryItem} onViewAll={() => navigate("downloads")} />
         <section className="trust-row"><span><span className="trust-icon"><Check size={12} /></span>History stays on this device</span><span><span className="trust-icon"><CircleHelp size={12} /></span>Just paste a link</span><span><span className="trust-icon"><FileVideo2 size={12} /></span>Video & audio formats</span></section>
 
             <div className="footnote"><span><FileAudio2 size={13} /> A little more room for what you love.</span><span>Save media you have permission to download.</span></div>
@@ -533,8 +641,8 @@ export default function Home() {
         </motion.div>
       </AnimatePresence>
 
-      <BottomNav active={activeTab === "settings" ? "profile" : activeTab === "downloads" ? "download" : activeTab} onNavigate={navigate} saves={history.length} />
-      <HistoryDrawer open={historyOpen} items={history} onClose={() => setHistoryOpen(false)} onClear={clearHistory} onPlay={setPlayerItem} />
+      <BottomNav active={activeTab === "settings" ? "profile" : activeTab === "downloads" ? "download" : activeTab} onNavigate={navigate} saves={libraryHistory.length} />
+      <HistoryDrawer open={historyOpen} items={libraryHistory} onClose={() => setHistoryOpen(false)} onClear={clearHistory} onPlay={openHistoryItem} />
       <MiniPlayerModal item={playerItem} onClose={() => setPlayerItem(null)} />
 
       <AnimatePresence>

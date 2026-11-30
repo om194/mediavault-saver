@@ -98,9 +98,9 @@ export default function SettingsPage({ history, onBack, onClearHistory, onHelp, 
   return (
     <div className="settings-page">
       <header className="settings-topbar">
-        <a className="settings-brand" href="/" aria-label="SnapSave home">
+        <a className="settings-brand" href="/" aria-label="Downvdo home">
           <span className="settings-brand-mark"><ArrowDownToLine size={23} strokeWidth={2.5} /></span>
-          <span><strong>Snap<span>Save</span></strong><small>Download · Save · Share</small></span>
+          <span><strong>Down<span>vdo</span></strong><small>Download · Save · Share</small></span>
         </a>
         <button className="settings-back-button" type="button" onClick={onBack}><ChevronLeft size={17} /> Profile</button>
       </header>
@@ -108,7 +108,7 @@ export default function SettingsPage({ history, onBack, onClearHistory, onHelp, 
       <motion.main className="settings-content" initial="hidden" animate="show" variants={{ hidden: {}, show: { transition: { staggerChildren: 0.07, delayChildren: 0.04 } } }}>
         <motion.div className="settings-title" variants={{ hidden: { opacity: 0, y: 7 }, show: { opacity: 1, y: 0, transition: { duration: 0.22 } } }}>
           <span className="settings-title-icon"><Settings size={22} /></span>
-          <span><h1>Settings</h1><p>Make SnapSave work the way you like.</p></span>
+          <span><h1>Settings</h1><p>Make Downvdo work the way you like.</p></span>
         </motion.div>
 
         <motion.section className="settings-section" aria-labelledby="settings-download-title" variants={{ hidden: { opacity: 0, y: 8 }, show: { opacity: 1, y: 0, transition: { duration: 0.22 } } }}>
@@ -132,7 +132,7 @@ export default function SettingsPage({ history, onBack, onClearHistory, onHelp, 
         <motion.section className="settings-section" aria-labelledby="settings-appearance-title" variants={{ hidden: { opacity: 0, y: 8 }, show: { opacity: 1, y: 0, transition: { duration: 0.22 } } }}>
           <div className="settings-section-heading"><span><Palette size={17} /></span><div><h2 id="settings-appearance-title">Appearance</h2><p>Theme and motion preferences</p></div></div>
           <div className="settings-section-body">
-            <SettingRow icon={Moon} title="Theme" description="SnapSave currently uses its dark appearance." disabled>
+            <SettingRow icon={Moon} title="Theme" description="Downvdo currently uses its dark appearance." disabled>
               <SelectSetting value="Dark" fixed />
             </SettingRow>
             <SettingRow icon={Sparkles} title="Animations" description={reducedMotion ? "Reduced motion is enabled in your device settings." : "Follows your device's reduced-motion preference."}>
@@ -147,7 +147,7 @@ export default function SettingsPage({ history, onBack, onClearHistory, onHelp, 
         <motion.section className="settings-section" aria-labelledby="settings-storage-title" variants={{ hidden: { opacity: 0, y: 8 }, show: { opacity: 1, y: 0, transition: { duration: 0.22 } } }}>
           <div className="settings-section-heading"><span><Database size={17} /></span><div><h2 id="settings-storage-title">Storage</h2><p>Download location and saved app data</p></div></div>
           <div className="settings-section-body">
-            <SettingRow icon={HardDrive} title="Download location" description={nativeStorage ? "Saved to Documents/SnapSave in the app's documents directory." : "Files are saved using your browser's download location."}>
+            <SettingRow icon={HardDrive} title="Download location" description={nativeStorage ? "Saved to Documents/Downvdo in the app's documents directory." : "Files are saved using your browser's download location."}>
               <span className="settings-value">{nativeStorage ? "Documents" : "Browser default"}</span>
             </SettingRow>
             <SettingRow icon={Trash2} title="Clear cache" description="The app does not currently keep a separate cache." disabled>
@@ -165,12 +165,12 @@ export default function SettingsPage({ history, onBack, onClearHistory, onHelp, 
         </motion.section>
 
         <motion.section className="settings-section" aria-labelledby="settings-privacy-title" variants={{ hidden: { opacity: 0, y: 8 }, show: { opacity: 1, y: 0, transition: { duration: 0.22 } } }}>
-          <div className="settings-section-heading"><span><ShieldCheck size={17} /></span><div><h2 id="settings-privacy-title">Privacy &amp; Security</h2><p>How SnapSave handles your data</p></div></div>
+          <div className="settings-section-heading"><span><ShieldCheck size={17} /></span><div><h2 id="settings-privacy-title">Privacy &amp; Security</h2><p>How Downvdo handles your data</p></div></div>
           <div className="settings-section-body">
             <SettingRow icon={LockKeyhole} title="Local history" description="Download history is stored in this browser on this device.">
               <span className="settings-live-badge"><Check size={13} /> On-device</span>
             </SettingRow>
-            <SettingRow icon={ShieldCheck} title="Connection security" description="Media requests use the configured SnapSave backend.">
+            <SettingRow icon={ShieldCheck} title="Connection security" description="Media requests use the configured Downvdo backend.">
               <span className="settings-live-badge"><Check size={13} /> Backend</span>
             </SettingRow>
             <SettingRow icon={Database} title="Privacy controls" description="Use Clear saved history above to remove local records." />
@@ -180,12 +180,12 @@ export default function SettingsPage({ history, onBack, onClearHistory, onHelp, 
         <motion.section className="settings-section" aria-labelledby="settings-app-title" variants={{ hidden: { opacity: 0, y: 8 }, show: { opacity: 1, y: 0, transition: { duration: 0.22 } } }}>
           <div className="settings-section-heading"><span><Info size={17} /></span><div><h2 id="settings-app-title">App</h2><p>Version and support resources</p></div></div>
           <div className="settings-section-body">
-            <SettingRow icon={Info} title="Version" description="SnapSave application version">
+            <SettingRow icon={Info} title="Version" description="Downvdo application version">
               <span className="settings-value">1.0.0</span>
             </SettingRow>
             <motion.button type="button" className="settings-action-row" onClick={onAbout} whileTap={{ scale: 0.985 }}>
               <span className="settings-row-icon"><Info size={18} /></span>
-              <span className="settings-row-copy"><strong>About SnapSave</strong><small>Application information</small></span>
+              <span className="settings-row-copy"><strong>About Downvdo</strong><small>Application information</small></span>
               <ChevronRight size={18} />
             </motion.button>
             <motion.button type="button" className="settings-action-row" onClick={onHelp} whileTap={{ scale: 0.985 }}>

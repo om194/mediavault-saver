@@ -16,6 +16,7 @@ import {
   Video,
 } from "lucide-react";
 import type { HistoryItem } from "@/app/types";
+import { useAudioPlayer } from "@/app/components/AudioPlayerProvider";
 
 type Props = {
   history: HistoryItem[];
@@ -79,11 +80,13 @@ export function HomeHero() {
 }
 
 export default function HomeShowcase({ history, onPlay, onViewAll }: Props) {
+  const { playAudio } = useAudioPlayer();
+
   return (
     <>
       <motion.section
         className="feature-grid"
-        aria-label="SnapSave features"
+        aria-label="Downvdo features"
         initial="hidden"
         animate="show"
         variants={{
@@ -136,6 +139,7 @@ export default function HomeShowcase({ history, onPlay, onViewAll }: Props) {
                   <strong>{item.title}</strong>
                   <small>{sizeLabel(item.bytes)} <i /> {timeAgo(item.createdAt)}</small>
                 </button>
+                {item.format === "MP3" && <button className="recent-audio-play" type="button" onClick={() => playAudio(item)} aria-label={`Play ${item.title}`}><Play size={14} fill="currentColor" /></button>}
                 <span className="recent-format"><Check size={12} /> {item.format}</span>
                 <button className="recent-more" onClick={onViewAll} aria-label={`More options for ${item.title}`}><span /><span /><span /></button>
               </motion.article>

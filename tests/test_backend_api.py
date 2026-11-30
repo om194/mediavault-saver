@@ -77,6 +77,8 @@ def test_fetch_returns_playlist_metadata_and_available_formats(monkeypatch: pyte
         "webpage_url": "https://www.youtube.com/watch?v=abcdefghijk",
         "extractor_key": "Youtube",
         "title": "Sample video",
+        "description": "A sample video description #sample",
+        "tags": ["sample", "video"],
         "thumbnail": "https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg",
         "duration": 45,
         "uploader": "Sample creator",
@@ -108,6 +110,8 @@ def test_fetch_returns_playlist_metadata_and_available_formats(monkeypatch: pyte
     result = response.json()
     assert result["is_playlist"] is True
     assert result["items"][0]["title"] == "Sample video"
+    assert result["items"][0]["description"] == "A sample video description #sample"
+    assert result["items"][0]["tags"] == ["sample", "video"]
     assert result["items"][0]["platform"] == "YouTube"
     assert result["items"][0]["formats"]["video"][0]["format_id"] == "137"
     assert result["items"][0]["formats"]["video_only"][0]["format_id"] == "137"

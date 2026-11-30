@@ -14,7 +14,7 @@ export default function AppSplash({ reducedMotion }: Props) {
       initial={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: reducedMotion ? 0.12 : 0.28, ease: "easeOut" }}
-      aria-label="SnapSave loading"
+      aria-label="Downvdo loading"
       role="status"
     >
       <motion.div
@@ -44,7 +44,7 @@ export default function AppSplash({ reducedMotion }: Props) {
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: reducedMotion ? 0.18 : 0.38, delay: reducedMotion ? 0 : 0.22, ease: "easeOut" }}
       >
-        <strong>Snap<span>Save</span></strong>
+        <strong>Down<span>vdo</span></strong>
         <small><Sparkles size={12} /> Save. Manage. Enjoy.</small>
       </motion.div>
     </motion.div>

@@ -34,8 +34,8 @@ const menuItems = [
   { title: "Download History", description: "Your saved media on this device", Icon: History, action: "history" },
   { title: "Favorites", description: "Saved videos and links", Icon: Heart, action: "favorites" },
   { title: "Settings", description: "App preferences and options", Icon: Settings, action: "settings" },
-  { title: "Help & Support", description: "Get help using SnapSave", Icon: CircleHelp, action: "help" },
-  { title: "About App", description: "SnapSave · Version 1.0.0", Icon: Info, action: "about" },
+  { title: "Help & Support", description: "Get help using Downvdo", Icon: CircleHelp, action: "help" },
+  { title: "About App", description: "Downvdo · Version 1.0.0", Icon: Info, action: "about" },
 ] as const;
 
 export default function ProfilePage({
@@ -60,9 +60,9 @@ export default function ProfilePage({
   return (
     <div className="profile-page">
       <header className="profile-topbar">
-        <a className="profile-brand" href="/" aria-label="SnapSave home">
+        <a className="profile-brand" href="/" aria-label="Downvdo home">
           <span className="profile-brand-mark"><ArrowDownToLine size={23} strokeWidth={2.5} /></span>
-          <span><strong>Snap<span>Save</span></strong><small>Download · Save · Share</small></span>
+          <span><strong>Down<span>vdo</span></strong><small>Download · Save · Share</small></span>
         </a>
         <button className="profile-settings-shortcut" type="button" aria-label="Settings" onClick={onSettings}><Settings size={19} /></button>
       </header>

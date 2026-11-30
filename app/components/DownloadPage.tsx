@@ -1,21 +1,25 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import AnimatedNumber from "@/app/components/AnimatedNumber";
 import {
   AlertCircle,
   ArrowDownToLine,
   AudioLines,
+  BellRing,
   Check,
   ChevronDown,
   Clock3,
   Eye,
   Heart,
   Image,
+  ImageUp,
   ImageDown,
   Link2,
+  LockKeyhole,
   LoaderCircle,
+  MessageCircle,
   MonitorPlay,
   Music2,
   Settings,
@@ -27,6 +31,10 @@ import {
 } from "lucide-react";
 import type { MediaInfo, MediaMode } from "@/app/types";
 import TrimSelector from "@/app/components/TrimSelector";
+import TranscriptNotesButton from "@/app/components/TranscriptNotesButton";
+import CaptionHashtagCopier from "@/app/components/CaptionHashtagCopier";
+import QRCodeButton from "@/app/components/QRCodeButton";
+import VideoSummaryButton from "@/app/components/VideoSummaryButton";
 
 type DownloadStage = "idle" | "preparing" | "downloading" | "processing" | "completed" | "error";
 
@@ -61,6 +69,7 @@ type Props = {
   onCancel: () => void;
   onHistory: () => void;
   onFavorites: () => void;
+  onVault: () => void;
   onSettings: () => void;
   onHint: (message: string) => void;
 };
@@ -70,6 +79,69 @@ type DownloadOption = "video-audio" | "video-only" | "audio-only" | "custom";
 function qualitySummary(media: MediaInfo | null, mode: MediaMode): string {
   const formats = media?.formats[mode] ?? [];
   return formats.length ? formats.map((format) => format.label).join(" · ") : "Fetch a link to see available qualities";
+}
+
+function mediaDurationSeconds(media: MediaInfo): number | null {
+  if (typeof media.duration_seconds === "number" && Number.isFinite(media.duration_seconds) && media.duration_seconds > 0) {
+    return Math.floor(media.duration_seconds);
+  }
+  const parts = media.duration.split(":").map(Number);
+  if (!parts.length || parts.some((part) => !Number.isFinite(part) || part < 0)) return null;
+  const seconds = parts.reduce((total, part) => total * 60 + part, 0);
+  return seconds > 0 ? Math.floor(seconds) : null;
+}
+
+function formatTrimTime(seconds: number): string {
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const remainder = seconds % 60;
+  return hours
+    ? `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:${String(remainder).padStart(2, "0")}`
+    : `${String(minutes).padStart(2, "0")}:${String(remainder).padStart(2, "0")}`;
+}
+
+const WHATSAPP_MAX_FILE_BYTES = 16 * 1024 * 1024;
+
+function formatResolution(format: MediaInfo["formats"]["video"][number]): number {
+  if (typeof format.height === "number") return format.height;
+  return Number(format.label.match(/(\d{3,4})p/i)?.[1] ?? 0);
+}
+
+function formatBitrate(format: MediaInfo["formats"]["video"][number]): number | null {
+  const match = `${format.label} ${format.format_note}`.match(/(\d+(?:\.\d+)?)\s*(k|kbps)\b/i);
+  if (!match) return null;
+  return Number(match[1]) * 1000;
+}
+
+function formatEstimatedSize(bytes: number | null | undefined): string {
+  if (bytes === null || bytes === undefined || !Number.isFinite(bytes) || bytes <= 0) return "Unavailable";
+  return `${(bytes / 1_000_000).toFixed(1)} MB`;
+}
+
+function chooseWhatsAppFormat(formats: MediaInfo["formats"]["video"]): MediaInfo["formats"]["video"][number] | undefined {
+  const highestResolutionFirst = (items: typeof formats) => [...items].sort(
+    (a, b) => formatResolution(b) - formatResolution(a) || (a.filesize ?? Infinity) - (b.filesize ?? Infinity),
+  );
+  const underLimit = formats.filter((format) => format.filesize !== null && format.filesize < WHATSAPP_MAX_FILE_BYTES);
+  if (underLimit.length) return highestResolutionFirst(underLimit)[0];
+
+  const unknownSize = formats.filter((format) => format.filesize === null);
+  if (unknownSize.length) {
+    for (const preferredHeight of [360, 480]) {
+      const preferred = unknownSize.find((format) => formatResolution(format) === preferredHeight);
+      if (preferred) return preferred;
+    }
+    const withBitrate = unknownSize
+      .map((format) => ({ format, bitrate: formatBitrate(format) }))
+      .filter((entry): entry is { format: (typeof formats)[number]; bitrate: number } => entry.bitrate !== null)
+      .sort((a, b) => a.bitrate - b.bitrate);
+    if (withBitrate.length) return withBitrate[0].format;
+    return highestResolutionFirst(unknownSize).at(-1);
+  }
+
+  return [...formats]
+    .filter((format) => format.filesize !== null)
+    .sort((a, b) => (a.filesize ?? Infinity) - (b.filesize ?? Infinity))[0];
 }
 
 export default function DownloadPage({
@@ -103,10 +175,14 @@ export default function DownloadPage({
   onCancel,
   onHistory,
   onFavorites,
+  onVault,
   onSettings,
   onHint,
 }: Props) {
   const [option, setOption] = useState<DownloadOption>(mode === "audio" ? "audio-only" : "video-audio");
+  const [trimExpandRequest, setTrimExpandRequest] = useState(0);
+  const [whatsappShareMode, setWhatsappShareMode] = useState(false);
+  const qualityBeforeShareMode = useRef<string | null>(null);
   const qualities = videoOnly
     ? media?.formats.video_only ?? []
     : media?.formats[mode] ?? [];
@@ -119,10 +195,22 @@ export default function DownloadPage({
   const hasAudio = Boolean(media?.formats.audio.length);
 
   useEffect(() => {
-    if (media) setOption(media.formats.video.length ? "video-audio" : "audio-only");
+    if (media) {
+      setOption(media.formats.video.length ? "video-audio" : "audio-only");
+      setWhatsappShareMode(false);
+      qualityBeforeShareMode.current = null;
+    }
   }, [media]);
 
   function chooseOption(next: DownloadOption) {
+    if (whatsappShareMode) {
+      setWhatsappShareMode(false);
+      const previousQuality = qualityBeforeShareMode.current;
+      if (previousQuality && media?.formats.video.some((format) => format.format_id === previousQuality)) {
+        onQualityChange(previousQuality);
+      }
+      qualityBeforeShareMode.current = null;
+    }
     setOption(next);
     onVideoOnlyChange(next === "video-only");
     if (next === "audio-only") onModeChange("audio");
@@ -130,6 +218,103 @@ export default function DownloadPage({
     if (next === "video-only") {
       const firstVideoOnly = availableVideoOnly[0];
       if (firstVideoOnly) onQualityChange(firstVideoOnly.format_id);
+    }
+  }
+
+  function toggleWhatsAppShareMode() {
+    if (!media || !hasVideo) return;
+    if (whatsappShareMode) {
+      setWhatsappShareMode(false);
+      const previousQuality = qualityBeforeShareMode.current;
+      if (previousQuality && media.formats.video.some((format) => format.format_id === previousQuality)) {
+        onQualityChange(previousQuality);
+      }
+      qualityBeforeShareMode.current = null;
+      return;
+    }
+
+    const shareFormat = chooseWhatsAppFormat(media.formats.video);
+    if (!shareFormat) {
+      onHint("No video formats are available for WhatsApp Share Mode.");
+      return;
+    }
+    qualityBeforeShareMode.current = quality;
+    onQualityChange(shareFormat.format_id);
+    setWhatsappShareMode(true);
+  }
+
+  function prepareRingtone() {
+    if (!media) return;
+    const duration = mediaDurationSeconds(media);
+    const end = formatTrimTime(duration === null ? 30 : Math.min(30, duration));
+    setOption("audio-only");
+    onVideoOnlyChange(false);
+    onModeChange("audio");
+    onQualityChange(media.formats.audio[0]?.format_id ?? "");
+    onTrimChange({ enabled: true, start: "00:00", end });
+    setTrimExpandRequest((current) => current + 1);
+    onHint("30s Ringtone trim ready — adjust range or click Download Now");
+  }
+
+  async function saveWallpaper() {
+    if (!media?.thumbnail) {
+      onHint("No video frame or thumbnail is available for this media.");
+      return;
+    }
+
+    try {
+      const canvas = document.createElement("canvas");
+      canvas.width = 1920;
+      canvas.height = 1080;
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("Canvas is unavailable in this browser.");
+
+      const drawCover = (source: CanvasImageSource, width: number, height: number) => {
+        const scale = Math.max(canvas.width / width, canvas.height / height);
+        const cropWidth = canvas.width / scale;
+        const cropHeight = canvas.height / scale;
+        context.drawImage(
+          source,
+          (width - cropWidth) / 2,
+          (height - cropHeight) / 2,
+          cropWidth,
+          cropHeight,
+          0,
+          0,
+          canvas.width,
+          canvas.height,
+        );
+      };
+
+      const previewVideo = document.querySelector<HTMLVideoElement>(".download-result video");
+      if (previewVideo && previewVideo.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && !previewVideo.paused) {
+        drawCover(previewVideo, previewVideo.videoWidth, previewVideo.videoHeight);
+      } else {
+        const image = new window.Image();
+        image.crossOrigin = "anonymous";
+        image.src = media.thumbnail;
+        await image.decode();
+        if (!image.naturalWidth || !image.naturalHeight) throw new Error("The video thumbnail is unavailable.");
+        drawCover(image, image.naturalWidth, image.naturalHeight);
+      }
+
+      const blob = await new Promise<Blob>((resolve, reject) => {
+        canvas.toBlob((result) => {
+          if (result) resolve(result);
+          else reject(new Error("Could not create the wallpaper image."));
+        }, "image/png");
+      });
+      const objectUrl = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = objectUrl;
+      anchor.download = "Downvdo-Wallpaper.png";
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+      onHint("HD wallpaper saved.");
+    } catch (error) {
+      onHint(error instanceof Error ? `Could not save wallpaper: ${error.message}` : "Could not save the wallpaper image.");
     }
   }
 
@@ -165,14 +350,15 @@ export default function DownloadPage({
   return (
     <div className="download-page">
       <header className="download-header">
-        <a className="download-brand" href="/" aria-label="SnapSave home">
+        <a className="download-brand" href="/" aria-label="Downvdo home">
           <span className="download-brand-mark"><ArrowDownToLine size={25} strokeWidth={2.5} /></span>
-          <span><strong>Snap<span>Save</span></strong><small>Download · Save · Share</small></span>
+          <span><strong>Down<span>vdo</span></strong><small>Download · Save · Share</small></span>
         </a>
         <nav className="download-header-nav" aria-label="Download page navigation">
           <button type="button" className="download-tab active" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}><ArrowDownToLine size={17} /> Download</button>
           <button type="button" className="download-tab" onClick={onHistory}><Clock3 size={17} /> History</button>
           <button type="button" className="download-tab" onClick={onFavorites}><Heart size={17} /> Favorites</button>
+          <button type="button" className="download-tab" onClick={onVault}><LockKeyhole size={17} /> Vault</button>
           <button type="button" className="download-settings" aria-label="Settings" onClick={onSettings}><Settings size={19} /></button>
         </nav>
       </header>
@@ -247,7 +433,13 @@ export default function DownloadPage({
             <div className="download-quick-actions">
               <button type="button" onClick={() => media.thumbnail ? window.open(media.thumbnail, "_blank", "noopener,noreferrer") : onHint("No thumbnail is available for this media.")}><ImageDown size={14} /> Save thumbnail</button>
               <button type="button" onClick={() => media.subtitles[0] ? window.open(media.subtitles[0].url, "_blank", "noopener,noreferrer") : onHint("No subtitle tracks are available for this media.")}><Subtitles size={14} /> Get subtitles</button>
+              <TranscriptNotesButton media={media} />
+              <VideoSummaryButton media={media} />
+              <QRCodeButton url={media.url} title={media.title} className="download-quick-qr-button" iconOnly />
+              <button type="button" onClick={prepareRingtone}><BellRing size={14} /> Make 30s Ringtone</button>
+              <button type="button" onClick={() => void saveWallpaper()}><ImageUp size={14} /> Save HD Wallpaper</button>
             </div>
+            <CaptionHashtagCopier media={media} />
 
             <section className="download-options" aria-labelledby="download-options-title">
               <h2 id="download-options-title"><Zap size={19} fill="currentColor" /> Choose Download Option</h2>
@@ -279,17 +471,42 @@ export default function DownloadPage({
               start={trimStart}
               end={trimEnd}
               onChange={onTrimChange}
+              expandRequest={trimExpandRequest}
             />
             <label className="download-quality">
               <span><span className="quality-gem">◇</span><strong>Quality</strong></span>
               <span className="quality-select-wrap">
-                <select value={selectedFormat?.format_id ?? ""} onChange={(event) => onQualityChange(event.target.value)} disabled={!qualities.length || downloading} aria-label="Download quality">
+                <select value={selectedFormat?.format_id ?? ""} onChange={(event) => onQualityChange(event.target.value)} disabled={!qualities.length || downloading || whatsappShareMode} aria-label="Download quality">
                   {!qualities.length && <option value="">No qualities available</option>}
                   {qualities.map((item) => <option key={item.format_id} value={item.format_id}>{item.label}{item.format_note ? ` · ${item.format_note}` : ""}</option>)}
                 </select>
                 <ChevronDown size={18} />
               </span>
             </label>
+            {option === "video-audio" && mode === "video" && !videoOnly && (
+              <div className="whatsapp-share-mode">
+                <button
+                  type="button"
+                  className={`whatsapp-share-pill${whatsappShareMode ? " active" : ""}`}
+                  aria-pressed={whatsappShareMode}
+                  onClick={toggleWhatsAppShareMode}
+                  disabled={!media.formats.video.length || downloading}
+                >
+                  <MessageCircle size={15} />
+                  <span>WhatsApp Share Mode (&lt; 16 MB)</span>
+                  <span className="whatsapp-data-saver-badge">Data Saver</span>
+                </button>
+                <small>Optimized for instant WhatsApp sharing &amp; low data usage.</small>
+                {whatsappShareMode && (
+                  <small className="whatsapp-estimated-size">
+                    Estimated file size: {formatEstimatedSize(selectedFormat?.filesize)}
+                    {selectedFormat?.filesize !== null && selectedFormat?.filesize !== undefined && selectedFormat.filesize >= WHATSAPP_MAX_FILE_BYTES
+                      ? " · Closest available format is over the 16 MB target."
+                      : ""}
+                  </small>
+                )}
+              </div>
+            )}
             <motion.button className={`download-now-button ${downloadStage}`} type="button" onClick={onDownload} disabled={!selectedFormat || downloading}
               animate={!downloading && downloadStage === "idle" ? { scale: [1, 1.008, 1] } : { scale: 1 }}
               transition={!downloading && downloadStage === "idle" ? { duration: 2.8, repeat: Infinity, ease: "easeInOut" } : { duration: 0.16 }}

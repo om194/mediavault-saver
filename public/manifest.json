@@ -1,6 +1,6 @@
 {
-  "name": "SnapSave — Universal Media Saver",
-  "short_name": "SnapSave",
+  "name": "Downvdo",
+  "short_name": "Downvdo",
   "description": "Save links and media for later.",
   "start_url": "/",
   "display": "standalone",
@@ -17,6 +17,7 @@
     }
   },
   "icons": [
-    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+    { "src": "/downvdo-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/downvdo-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
   ]
 }

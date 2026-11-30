@@ -1,12 +1,18 @@
 import type { Metadata, Viewport } from "next";
+import AudioPlayerProvider from "./components/AudioPlayerProvider";
+import NativePlatformInsets from "./components/NativePlatformInsets";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "SnapSave — Save the moments",
+  title: "Downvdo — Video Downloader",
   description: "A private, all-in-one media link saver.",
-  applicationName: "SnapSave",
+  applicationName: "Downvdo",
   manifest: "/manifest.json",
-  appleWebApp: { capable: true, title: "SnapSave", statusBarStyle: "black-translucent" },
+  icons: {
+    icon: "/downvdo-icon-512.png",
+    apple: "/downvdo-icon-192.png",
+  },
+  appleWebApp: { capable: true, title: "Downvdo", statusBarStyle: "black-translucent" },
 };
 
 export const viewport: Viewport = {
@@ -19,7 +25,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body><NativePlatformInsets /><AudioPlayerProvider>{children}</AudioPlayerProvider></body>
     </html>
   );
 }

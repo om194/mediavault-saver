@@ -17,7 +17,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from starlette.background import BackgroundTask
 
-logger = logging.getLogger("snapsave.api")
+logger = logging.getLogger("downvdo.api")
 MAX_PLAYLIST_ENTRIES = 50
 MAX_DOWNLOAD_BYTES = int(os.getenv("MAX_DOWNLOAD_MB", "1024")) * 1024 * 1024
 TIME_PATTERN = re.compile(r"^(?:(\d{1,2}):)?([0-5]?\d):([0-5]?\d)$")
@@ -44,7 +44,7 @@ SENSITIVE_VALUE_PATTERN = re.compile(
     r"\b\s*[:=]\s*[^,\s;]+"
 )
 
-app = FastAPI(title="SnapSave Media API", version="1.0.0")
+app = FastAPI(title="Downvdo Media API", version="1.0.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -252,6 +252,8 @@ def _public_media(info: dict[str, Any], url: str) -> dict[str, Any]:
         "url": _entry_url(info, url) or url,
         "platform": platform,
         "title": str(info.get("title") or "Untitled media"),
+        "description": str(info.get("description") or ""),
+        "tags": [tag for tag in info.get("tags", []) if isinstance(tag, str)] if isinstance(info.get("tags"), list) else [],
         "thumbnail": info.get("thumbnail") if isinstance(info.get("thumbnail"), str) else "",
         "duration": _format_duration(info.get("duration")),
         "duration_seconds": info.get("duration") if isinstance(info.get("duration"), (int, float)) else None,
@@ -472,7 +474,7 @@ def _download_to_directory(request: DownloadRequest, url: str, output_dir: str) 
 @app.post("/api/download")
 def download_media(request: DownloadRequest) -> FileResponse:
     url = validate_media_url(request.url)
-    output_dir = tempfile.mkdtemp(prefix="snapsave-")
+    output_dir = tempfile.mkdtemp(prefix="downvdo-")
     try:
         path, media_title = _download_to_directory(request, url, output_dir)
         title = re.sub(r'[<>:"/\\|?*\r\n]', "_", media_title).strip(" .")[:150] or "media"

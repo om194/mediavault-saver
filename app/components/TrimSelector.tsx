@@ -1,16 +1,21 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ChevronDown, Scissors } from "lucide-react";
 
 type Props = {
   start: string;
   end: string;
   onChange: (range: { enabled: boolean; start: string; end: string }) => void;
+  expandRequest?: number;
 };
 
-export default function TrimSelector({ start, end, onChange }: Props) {
+export default function TrimSelector({ start, end, onChange, expandRequest = 0 }: Props) {
   const [expanded, setExpanded] = useState(false);
+
+  useEffect(() => {
+    if (expandRequest > 0) setExpanded(true);
+  }, [expandRequest]);
 
   return (
     <div className={`trim-selector ${expanded ? "expanded" : ""}`}>

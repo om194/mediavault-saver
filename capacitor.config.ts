@@ -2,7 +2,7 @@ import type { CapacitorConfig } from "@capacitor/cli";
 
 const config: CapacitorConfig = {
   appId: "com.mediavault.saver",
-  appName: "SnapSave",
+  appName: "Downvdo",
   webDir: "out",
 };
 

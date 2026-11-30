@@ -36,7 +36,7 @@ export default function HistoryDrawer({ open, items, onClose, onClear, onPlay }:
                 <button className="clear-history" onClick={onClear}><Trash2 size={14} /> Clear all saves</button>
               </>
             ) : (
-              <div className="drawer-empty"><span><ArrowDownToLine size={21} /></span><strong>Your next favorite is one link away.</strong><p>Saved media will find its home here.</p><button onClick={onClose}>Explore SnapSave</button></div>
+              <div className="drawer-empty"><span><ArrowDownToLine size={21} /></span><strong>Your next favorite is one link away.</strong><p>Saved media will find its home here.</p><button onClick={onClose}>Explore Downvdo</button></div>
             )}
             <div className="drawer-note">Your list is stored on this device only.</div>
           </motion.aside>

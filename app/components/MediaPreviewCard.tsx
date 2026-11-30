@@ -4,6 +4,9 @@ import { motion } from "framer-motion";
 import { AudioLines, Check, Clock3, Download, FileAudio2, FileVideo2, ImageDown, ListChecks, Subtitles } from "lucide-react";
 import type { MediaFormat, MediaInfo, MediaMode } from "@/app/types";
 import TrimSelector from "./TrimSelector";
+import TranscriptNotesButton from "./TranscriptNotesButton";
+import QRCodeButton from "./QRCodeButton";
+import VideoSummaryButton from "./VideoSummaryButton";
 
 type Props = {
   media: MediaInfo;
@@ -67,6 +70,9 @@ export default function MediaPreviewCard({
       <div className="quick-actions">
         <button onClick={() => media.thumbnail ? window.open(media.thumbnail, "_blank", "noopener,noreferrer") : onHint("No thumbnail is available for this media.")}><ImageDown size={14} /> Save thumbnail <span>HD</span></button>
         <button onClick={() => media.subtitles[0] ? window.open(media.subtitles[0].url, "_blank", "noopener,noreferrer") : onHint("No subtitle tracks are available for this media.")}><Subtitles size={14} /> Get subtitles <span>{media.subtitles.length ? media.subtitles[0].ext.toUpperCase() : "N/A"}</span></button>
+        <TranscriptNotesButton media={media} />
+        <VideoSummaryButton media={media} />
+        <QRCodeButton url={media.url} title={media.title} className="preview-qr-button" iconOnly />
       </div>
 
       <div className="format-section">
